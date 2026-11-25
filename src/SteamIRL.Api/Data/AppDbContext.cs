@@ -6,6 +6,7 @@ using SteamIRL.Api.Features.Activities;
 using SteamIRL.Api.Features.Locations;
 using SteamIRL.Api.Features.Sessions;
 using SteamIRL.Api.Features.Moderation;
+using SteamIRL.Api.Features.Library;
 
 namespace SteamIRL.Api.Data;
 
@@ -22,6 +23,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<SubmissionActivity> SubmissionActivities => Set<SubmissionActivity>();
     public DbSet<ContentReport> ContentReports => Set<ContentReport>();
     public DbSet<ModerationDecision> ModerationDecisions => Set<ModerationDecision>();
+    public DbSet<UserLibraryActivity> UserLibraryActivities => Set<UserLibraryActivity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,6 +37,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         modelBuilder.ApplyConfiguration(new SubmissionActivityConfiguration());
         modelBuilder.ApplyConfiguration(new ReportConfiguration());
         modelBuilder.ApplyConfiguration(new DecisionConfiguration());
+        modelBuilder.ApplyConfiguration(new UserLibraryActivityConfiguration());
         modelBuilder.Entity<IdentityRole<Guid>>().HasData(new IdentityRole<Guid> { Id = ModeratorAccess.RoleId, Name = "Moderator", NormalizedName = "MODERATOR", ConcurrencyStamp = "moderator-role-v1" });
         modelBuilder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail).IsUnique();
         modelBuilder.Entity<ApplicationUser>().HasOne(user => user.Profile).WithOne()

@@ -1,6 +1,6 @@
 # Логическая схема реализованной БД
 
-Схема связей реализованных таблиц после шести миграций. На диаграмме показаны первичные и внешние ключи; полный набор полей, типов, уникальных и CHECK-ограничений перечислен в [словаре данных](data-dictionary.md). Поля с комментарием `составной` в пределах одной таблицы входят в один составной ключ. Параллельные FK к одной таблице обозначают разные роли аккаунта. Планируемые функции описаны отдельно в [соответствии BA](ba-traceability.md).
+Схема связей реализованных таблиц после семи миграций. На диаграмме показаны первичные и внешние ключи; полный набор полей, типов, уникальных и CHECK-ограничений перечислен в [словаре данных](data-dictionary.md). Поля с комментарием `составной` в пределах одной таблицы входят в один составной ключ. Параллельные FK к одной таблице обозначают разные роли аккаунта. Планируемые функции описаны отдельно в [соответствии BA](ba-traceability.md).
 
 ```mermaid
 erDiagram
@@ -28,6 +28,8 @@ erDiagram
     location_activities ||..o{ sessions : "разрешает игры"
     activities ||--o{ submission_activities : "включена в предложения"
     location_submissions ||--o{ submission_activities : "содержит активности"
+    AspNetUsers ||--o{ user_library_activities : "владеет записями библиотеки"
+    activities ||--o{ user_library_activities : "добавлена в библиотеки"
 
     AspNetRoles {
         uuid Id PK
@@ -69,6 +71,11 @@ erDiagram
     }
     public_profiles {
         uuid UserId PK, FK
+    }
+    user_library_activities {
+        uuid user_id PK, FK "составной PK"
+        uuid activity_id PK, FK "составной PK"
+        timestamptz added_at
     }
     sessions {
         uuid Id PK

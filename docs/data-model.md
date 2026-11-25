@@ -1,6 +1,6 @@
 # SteamIRL: модель данных
 
-Статус: реализованы Activity, аккаунты через ASP.NET Core Identity, PublicProfile, Location, LocationActivity, GameSession, Participation, IdempotencyRequest, LocationSubmission, SubmissionActivity, ContentReport и ModerationDecision с миграциями. Основание: заявление о дипломном проекте и `BA_Nikitsenkau_Aliaksei 2.docx`, прежде всего разделы 2.3–2.7 и Appendix A. Диаграмма ниже показывает модель первого этапа; расширение модерации описано далее и в [отчёте](moderation-verification.md).
+Статус: реализованы Activity, аккаунты через ASP.NET Core Identity, PublicProfile, UserLibraryActivity, Location, LocationActivity, GameSession, Participation, IdempotencyRequest, LocationSubmission, SubmissionActivity, ContentReport и ModerationDecision с миграциями. Основание: заявление о дипломном проекте и `BA_Nikitsenkau_Aliaksei 2.docx`, прежде всего разделы 2.3–2.7 и Appendix A. Диаграмма ниже показывает модель первого этапа; расширение модерации описано далее и в [отчёте](moderation-verification.md).
 
 ## 1. Границы модели
 
@@ -22,6 +22,8 @@ erDiagram
     SESSION ||--o{ PARTICIPATION : receives
     USER ||--o{ PARTICIPATION : responds
     USER ||--o{ IDEMPOTENCY_REQUEST : submits
+    USER ||--o{ USER_LIBRARY_ACTIVITY : owns
+    ACTIVITY ||--o{ USER_LIBRARY_ACTIVITY : contains
 
     USER {
         uuid id PK
@@ -39,6 +41,11 @@ erDiagram
         string slug UK
         string name
         string description
+    }
+    USER_LIBRARY_ACTIVITY {
+        uuid user_id PK,FK
+        uuid activity_id PK,FK
+        datetime added_at
     }
     LOCATION {
         uuid id PK
@@ -89,6 +96,8 @@ erDiagram
 ```
 
 `USER` содержит данные авторизации; фактическую схему и нормализацию email определяет ASP.NET Core Identity. `PUBLIC_PROFILE` хранит публичный псевдоним. Email, хеш пароля и служебные поля аккаунта никогда не включаются в публичный ответ API. Дату рождения для первого этапа собирать не требуется.
+
+`USER_LIBRARY_ACTIVITY` хранит только факт добавления активности в библиотеку аккаунта. Миграция `AccountActivityLibrary` однократно добавляет Volleyball и Basketball только аккаунтам, существующим в момент её применения. Регистрация не добавляет игры: новые аккаунты начинают с пустой библиотекой до реализации отдельного сценария магазина/добавления.
 
 ## 3. Ограничения и правила
 

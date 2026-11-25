@@ -78,5 +78,5 @@ public static class SessionEndpoints
         var results = await queries.Project(ordered.Skip((page - 1) * size).Take(size + 1), viewer, now).ToArrayAsync(ct);
         return Results.Ok(new SessionPage(results.Take(size).ToArray(), page, size, results.Length > size));
     }
-    private static bool ValidPage(int page, int size) => page is >= 1 and <= 100000 && size is >= 1 and <= 100;
+    private static bool ValidPage(int page, int size) => RequestRules.IsValidPage(page, size, 100);
 }

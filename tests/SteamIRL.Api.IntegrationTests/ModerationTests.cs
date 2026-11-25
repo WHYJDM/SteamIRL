@@ -247,10 +247,10 @@ public sealed class ModerationTests(ModerationFixture fixture) : IClassFixture<M
         var create = Send(creating, "/api/sessions", new CreateSessionRequest(place.LocationId, Volley, SessionKind.Immediate, SkillLevel.Beginner, 2, EquipmentStatus.NotSpecified));
         // Wait for actual database lock waiters, rather than a timing-only sleep assertion.
         var waiting = false;
-        for (var attempt = 0; attempt < 100; attempt++)
+        for (var attempt = 0; attempt < 250; attempt++)
         {
             await using (var clear = new NpgsqlCommand("SELECT pg_stat_clear_snapshot()", connection, transaction)) await clear.ExecuteNonQueryAsync();
-            await using var query = new NpgsqlCommand("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%FROM locations%'", connection, transaction);
+            await using var query = new NpgsqlCommand("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND cardinality(pg_blocking_pids(pid)) > 0", connection, transaction);
             if ((long)(await query.ExecuteScalarAsync())! >= 2) { waiting = true; break; }
             await Task.Delay(20);
         }

@@ -16,17 +16,19 @@ public sealed class SubmissionCommands(AppDbContext db, ModerationReads reads, S
         var description = request.Description?.Trim() ?? ""; var source = request.SourceUrl?.Trim() ?? "";
         var coordinateNote = request.CoordinateNote?.Trim() ?? ""; var access = request.AccessNotes?.Trim() ?? "";
         var evidence = request.Evidence?.Trim() ?? "";
-        if (name.Length is < 2 or > 200 || name.Any(char.IsControl) || address.Length is < 2 or > 300 || address.Any(char.IsControl))
-            return Error("Укажи название от 2 до 200 символов и адрес или ориентир от 2 до 300 символов.");
-        if (request.Latitude is null or < -90 or > 90 || request.Longitude is null or < -180 or > 180)
-            return Error("Укажи корректные широту (−90…90) и долготу (−180…180).");
-        if (description.Length > 4000 || coordinateNote.Length > 500 || access.Length > 2000 || evidence.Length > 2000 || source.Length > 1000)
-            return Error("Описание, примечания или источник превышают допустимую длину.");
-        if (source.Length > 0 && (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.UserInfo.Length > 0 || source.Any(char.IsControl)))
-            return Error("Источник должен быть абсолютной HTTPS-ссылкой без данных входа.");
-        if (request.ActivityIds is not { Length: >= 1 and <= 20 }) return Error("Выбери от одной до двадцати активностей.");
-        var activities = request.ActivityIds.Distinct().Order().ToArray();
-        if (activities.Length != request.ActivityIds.Length || await db.Activities.CountAsync(activity => activities.Contains(activity.Id), ct) != activities.Length)
+        var fieldError = ModerationRules.ValidateSubmissionFields(name, address, request.Latitude, request.Longitude,
+            description, source, coordinateNote, access, evidence, request.ActivityIds);
+        if (fieldError != SubmissionFieldError.None) return Error(fieldError switch
+        {
+            SubmissionFieldError.NameOrAddress => "Укажи название от 2 до 200 символов и адрес или ориентир от 2 до 300 символов.",
+            SubmissionFieldError.Coordinates => "Укажи корректные широту (−90…90) и долготу (−180…180).",
+            SubmissionFieldError.TextLength => "Описание, примечания или источник превышают допустимую длину.",
+            SubmissionFieldError.Source => "Источник должен быть абсолютной HTTPS-ссылкой без данных входа.",
+            _ => "Выбери от одной до двадцати активностей."
+        });
+        var requestedActivities = request.ActivityIds!;
+        var activities = requestedActivities.Distinct().Order().ToArray();
+        if (activities.Length != requestedActivities.Length || await db.Activities.CountAsync(activity => activities.Contains(activity.Id), ct) != activities.Length)
             return Error("Проверь выбранные активности: повторы и неизвестные значения недопустимы.");
         var kind = request.LocationId.HasValue ? SubmissionKind.Correction : SubmissionKind.New;
         Location? location = null; var originalJson = "null";
@@ -35,11 +37,11 @@ public sealed class SubmissionCommands(AppDbContext db, ModerationReads reads, S
             location = await LocationLocks.Share(db, request.LocationId.Value, ct);
             if (location?.ApprovalStatus != ApprovalStatus.Approved) return MutationResult.Error(404, "location_missing", "Площадка не найдена.");
             if (request.BaseRevision != location.Revision) return MutationResult.Error(409, "stale_location", "Площадка уже обновилась. Загрузи её заново перед исправлением.");
-            if (evidence.Length < 10) return Error("Для исправления поясни источник изменений: не менее 10 символов.");
+            if (!ModerationRules.IsCorrectionEvidenceValid(evidence)) return Error("Для исправления поясни источник изменений: не менее 10 символов.");
             originalJson = JsonSerializer.Serialize(await reads.Snapshot(location, ct), MutationResult.JsonOptions);
         }
-        else if (request.BaseRevision is not null) return Error("Для новой площадки версия существующей записи не передаётся.");
-        var latitude = decimal.Round(request.Latitude.Value, 6); var longitude = decimal.Round(request.Longitude.Value, 6);
+        else if (!ModerationRules.IsNewSubmissionRevisionValid(request.BaseRevision)) return Error("Для новой площадки версия существующей записи не передаётся.");
+        var latitude = decimal.Round(request.Latitude!.Value, 6); var longitude = decimal.Round(request.Longitude!.Value, 6);
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new {
             kind, target = request.LocationId, revision = request.BaseRevision, name = name.ToUpperInvariant(), latitude, longitude, activities
         }, MutationResult.JsonOptions))));
@@ -70,7 +72,7 @@ public sealed class SubmissionCommands(AppDbContext db, ModerationReads reads, S
 
     public async Task<MutationResult> Report(Guid authorId, ReportRequest request, CancellationToken ct)
     {
-        if (!Enum.IsDefined(request.Reason) || request.LocationId.HasValue == request.SessionId.HasValue || (request.Details?.Trim().Length ?? 0) > 2000)
+        if (!ModerationRules.IsValidReport(request.Reason, request.Details, request.LocationId, request.SessionId))
             return Error("Выбери один объект, причину жалобы и описание до 2000 символов.");
         Guid? locationId = request.LocationId;
         if (request.SessionId.HasValue) locationId = await db.Sessions.Where(item => item.Id == request.SessionId).Select(item => (Guid?)item.LocationId).SingleOrDefaultAsync(ct);

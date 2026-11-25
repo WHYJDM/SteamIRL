@@ -20,13 +20,11 @@ public static class LocationEndpoints
     private static async Task<IResult> List([AsParameters] LocationQuery query, AppDbContext db, CancellationToken ct)
     {
         var errors = new Dictionary<string, string[]>();
-        if (query.Page < 1 || query.Page > 100000) errors["page"] = ["Страница должна быть от 1 до 100000."];
-        if (query.PageSize < 1 || query.PageSize > 100) errors["pageSize"] = ["Размер страницы должен быть от 1 до 100."];
-        var bounds = new[] { query.MinLat, query.MinLon, query.MaxLat, query.MaxLon };
-        if (bounds.Any(value => value.HasValue) && bounds.Any(value => !value.HasValue))
-            errors["bounds"] = ["Передай все четыре границы области."];
-        if (query.MinLat is < -90 or > 90 || query.MaxLat is < -90 or > 90 || query.MinLon is < -180 or > 180 || query.MaxLon is < -180 or > 180
-            || query.MinLat > query.MaxLat || query.MinLon > query.MaxLon) errors["bounds"] = ["Некорректные границы области."];
+        if (query.Page is < 1 or > 100000) errors["page"] = ["Страница должна быть от 1 до 100000."];
+        if (!RequestRules.IsValidPage(1, query.PageSize, 100)) errors["pageSize"] = ["Размер страницы должен быть от 1 до 100."];
+        var bounds = LocationQueryRules.ValidateBounds(query.MinLat, query.MaxLat, query.MinLon, query.MaxLon);
+        if (bounds == BoundsValidation.Incomplete) errors["bounds"] = ["Передай все четыре границы области."];
+        if (bounds == BoundsValidation.Invalid) errors["bounds"] = ["Некорректные границы области."];
         if (errors.Count > 0) return Results.ValidationProblem(errors);
         if (query.ActivityId.HasValue && !await db.Activities.AnyAsync(activity => activity.Id == query.ActivityId.Value, ct))
             return Results.NotFound();

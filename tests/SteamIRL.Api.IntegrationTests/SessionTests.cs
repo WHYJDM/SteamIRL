@@ -252,22 +252,38 @@ public sealed class SessionTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Join_waiting_for_lock_rechecks_expiry_after_the_lock_is_released()
     {
-        var applicationName = "steamirl-wait-" + Guid.NewGuid().ToString("N");
-        using var owner = await Player(); using var player = await Player(applicationName); var game = await Create(owner);
+        using var owner = await Player(); using var player = await Player(); var game = await Create(owner);
         await using var connection = new NpgsqlConnection(factory.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
+        await using var monitor = new NpgsqlConnection(factory.ConnectionString);
+        await monitor.OpenAsync();
         await using (var lockCommand = new NpgsqlCommand("SELECT 1 FROM sessions WHERE \"Id\" = @id FOR UPDATE", connection, transaction))
         { lockCommand.Parameters.AddWithValue("id", game.Id); await lockCommand.ExecuteScalarAsync(); }
-        var pending = Act(player, game.Id, "join");
+        // Run the HTTP request outside the xUnit synchronization context so its
+        // CSRF continuation can reach PostgreSQL while this test polls the lock.
+        var pending = Task.Run(() => Act(player, game.Id, "join"));
         var waiting = false;
         for (var attempt = 0; attempt < 100 && !waiting; attempt++)
         {
-            await using var check = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE application_name = @name AND wait_event_type = 'Lock')", connection, transaction);
-            check.Parameters.AddWithValue("name", applicationName); waiting = (bool)(await check.ExecuteScalarAsync())!;
+            await using var check = new NpgsqlCommand("""
+                SELECT EXISTS(
+                    SELECT 1 FROM pg_stat_activity activity
+                    WHERE activity.datname = current_database()
+                      AND activity.pid <> pg_backend_pid()
+                      AND cardinality(pg_blocking_pids(activity.pid)) > 0
+                      AND activity.query ILIKE '%FROM sessions%FOR UPDATE%')
+                """, monitor);
+            waiting = (bool)(await check.ExecuteScalarAsync())!;
             if (!waiting) await Task.Delay(30);
         }
-        Assert.True(waiting, "Join did not wait on the held session lock.");
+        await using var diagnostic = new NpgsqlCommand("""
+            SELECT string_agg(format('%s|%s|%s|%s', pid, state, coalesce(wait_event_type, '-'), left(query, 160)), E'\n')
+            FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()
+            """, monitor);
+        var diagnosticValue = await diagnostic.ExecuteScalarAsync();
+        var activity = diagnosticValue is string text ? text : "no other database sessions";
+        Assert.True(waiting, $"Join did not wait on the held session lock. Active sessions:\n{activity}");
         await using (var expire = new NpgsqlCommand("UPDATE sessions SET \"StartsAt\"=clock_timestamp()-interval '1 hour', \"EndsAt\"=clock_timestamp()-interval '1 second' WHERE \"Id\"=@id", connection, transaction))
         { expire.Parameters.AddWithValue("id", game.Id); await expire.ExecuteNonQueryAsync(); }
         await transaction.CommitAsync();

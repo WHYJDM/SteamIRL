@@ -12,10 +12,12 @@ using Microsoft.AspNetCore.Authorization;
 using System.Text.Json.Serialization;
 using SteamIRL.Api.Features.Activities;
 using SteamIRL.Api.Infrastructure;
+using SteamIRL.Api.Features.Library;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole();
+builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
@@ -120,11 +122,13 @@ if (!app.Configuration.GetValue<bool>("Testing:SkipDatabaseRoleCheck"))
 
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
+app.MapOpenApi();
 app.MapActivities();
 app.MapAccounts();
 app.MapLocations();
 app.MapSessions();
 app.MapModeration();
+app.MapLibrary();
 app.Run();
 
 public partial class Program;

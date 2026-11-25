@@ -89,6 +89,6 @@ public static class ModerationEndpoints
     private static Guid UserId(HttpContext context) => Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private static string Key(HttpContext context) => context.Request.Headers["Idempotency-Key"].ToString();
     private static void NoCache(HttpContext context) => context.Response.Headers.CacheControl = "no-store";
-    private static bool ValidPage(int page, int size) => page is >= 1 and <= 100000 && size is >= 1 and <= 50;
+    private static bool ValidPage(int page, int size) => RequestRules.IsValidPage(page, size, 50);
     private static IResult InvalidPage() => Results.Problem(statusCode: 400, title: "Проверь состояние записи и страницу (1–100000, размер 1–50).");
 }

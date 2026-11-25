@@ -15,5 +15,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/SteamIRL.Api/SteamIRL.Api.csproj" />
+    <ProjectReference Include="../../src/SteamIRL.Domain/SteamIRL.Domain.csproj" />
   </ItemGroup>
 </Project>

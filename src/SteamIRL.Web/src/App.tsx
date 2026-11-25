@@ -9,6 +9,7 @@ import { SessionDetails } from './sessions/SessionDetails'
 import { ProposalPage } from './moderation/ProposalForm'
 import { ReportPage } from './moderation/ReportForm'
 import { Contributions, SubmissionPage, ReportDetailPage } from './moderation/ReviewPages'
+import { LibraryHome } from './library/LibraryHome'
 import './moderation/styles.css'
 
 type CatalogueState =
@@ -40,6 +41,8 @@ export function App() {
   const selected = state.status === 'ready' && route.startsWith('/activities/')
     ? state.activities.find(activity => activity.slug === route.slice('/activities/'.length)) : undefined
 
+  if (route === '/') return <LibraryHome />
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); const main = document.getElementById('main'); main?.focus(); main?.scrollIntoView() }}>Перейти к содержимому</a>
@@ -48,7 +51,7 @@ export function App() {
         <div className="header-right"><span className="city"><span aria-hidden="true">◎</span> Вильнюс, Литва</span><AccountNavigation /></div>
       </header>
       <main id="main" tabIndex={-1}>
-        {route === '/' ? <>
+        {route === '/legacy-home' ? <>
         <section className="hero" aria-labelledby="hero-title">
           <div>
             <p className="eyebrow">Больше игры. Больше общения.</p>

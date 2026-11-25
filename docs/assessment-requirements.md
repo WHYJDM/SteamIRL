@@ -2,7 +2,7 @@
 
 Сохранено по поручению владельца 11 ноября 2026 года. Источник предметных требований — **BA_Nikitsenkau_Aliaksei 2.docx**. Новые материалы не заменяют BA и не меняют приоритеты его историй. Указанный тогда запрет публикации отражал состояние на дату записи.
 
-**Актуализация 12 ноября 2026 года:** исходники опубликованы в `https://github.com/WHYJDM/SteamIRL`. Deployment приложения не выполнен; срок/слот по-прежнему определяет эксперт.
+**Актуализация 25 ноября 2026 года:** исходники опубликованы в `https://github.com/WHYJDM/SteamIRL`; приложение доступно по `https://web-production-2b534bee.up.railway.app`. Текущие локальные изменения deployment ещё не отправлены в Git по решению владельца; срок/слот проверки по-прежнему определяет эксперт.
 
 ## База данных — следующая проверка по этим критериям
 
@@ -24,3 +24,27 @@
 5. Для высокой оценки: исследование пользователей и персоны, юзабилити-тестирование, навигационная схема, интерактивный прототип, чек-лист доступности.
 
 Комплект: [UX](ux/README.md). Данные исследования и фактические проверки должны отличаться от гипотез, планов и шаблонов. Минимум пять участников и 80% выполнения UC01 за 60 секунд — цель BA NFR02, а не уже полученный результат.
+
+## Front-End и Back-End — критерии, полученные 22 ноября 2026 года
+
+Для обоих критериев прикладываются публичный Git-репозиторий только без ключей/паролей и README с запуском и указателями на реализацию. Для Front-End ссылка на deployment прикладывается, если приложение доступно; для Back-End работающий внешний production deployment является обязательным требованием.
+
+### Front-End
+
+1. SPA на современном framework и bundler.
+2. Architecture diagram, user flows и обоснование tech stack.
+3. Components, pages и services для API-вызовов.
+4. Формы с validation, global error handling и loading states.
+5. Unit tests минимум трёх ключевых компонентов и 1–2 e2e tests.
+
+Текущие доказательства и команды: [Front-End assessment](frontend-assessment.md), [проверка от 24 ноября](assessment-verification-2026-11-24.md), [production-проверка от 25 ноября](production-deployment-verification-2026-11-25.md). Реализованы React/Vite SPA, схема архитектуры и user flows, разделение pages/components/API services, validation/loading/error states, глобальный Error Boundary, 6 unit tests пяти ключевых компонентов и 2 Playwright e2e. Приложение доступно по [публичному URL](https://web-production-2b534bee.up.railway.app).
+
+### Back-End
+
+1. Современный server-side framework, database и ORM.
+2. Layered architecture по SOLID: presentation, business logic, data access.
+3. Описанный API, global error handling и structured logging.
+4. Работающий production deployment, доступный внешним пользователям.
+5. Unit tests бизнес-логики с покрытием не менее 70%, подтверждённым coverage tool.
+
+Текущие доказательства и команды: [Back-End assessment](backend-assessment.md), [проверка от 24 ноября](assessment-verification-2026-11-24.md), [production-проверка от 25 ноября](production-deployment-verification-2026-11-25.md), [deployment](deployment.md). Локально 24 ноября подтверждены независимый Domain, 102 unit tests, 100% line coverage этого слоя, OpenAPI, Problem Details, JSON logging и 113/113 integration tests. 25 ноября подтверждены внешний production URL, успешные Railway-сервисы и 2/2 внешних e2e. Это закрывает перечисленный инженерный Back-End критерий, но не означает выполнения всех BA Must stories, KPI/NFR или эксплуатационных требований.

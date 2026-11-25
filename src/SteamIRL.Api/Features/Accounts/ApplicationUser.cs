@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using SteamIRL.Api.Features.Library;
 
 namespace SteamIRL.Api.Features.Accounts;
 
@@ -6,6 +7,7 @@ public sealed class ApplicationUser : IdentityUser<Guid>
 {
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public PublicProfile Profile { get; set; } = null!;
+    public List<UserLibraryActivity> Library { get; set; } = [];
 }
 
 public sealed class PublicProfile

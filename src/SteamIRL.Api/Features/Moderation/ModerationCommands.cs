@@ -11,7 +11,7 @@ public sealed class ModerationCommands(AppDbContext db, ModerationReads reads, S
     public async Task<MutationResult> Submission(Guid moderatorId, Guid id, DecisionRequest request, CancellationToken ct)
     {
         if (!await ModeratorAccess.HasRole(db, moderatorId, ct)) return Forbidden();
-        if (!ReasonValid(request.Reason) || request.Action is not (ModerationAction.Approve or ModerationAction.Reject)) return Invalid();
+        if (!ModerationRules.IsValidSubmissionDecision(request.Action, request.Reason)) return Invalid();
         var locationId = await db.LocationSubmissions.Where(item => item.Id == id).Select(item => (Guid?)item.LocationId).SingleOrDefaultAsync(ct);
         if (locationId is null) return Missing();
         var location = (await LocationLocks.Update(db, locationId.Value, ct))!;
@@ -60,7 +60,7 @@ public sealed class ModerationCommands(AppDbContext db, ModerationReads reads, S
     public async Task<MutationResult> Report(Guid moderatorId, Guid id, DecisionRequest request, CancellationToken ct)
     {
         if (!await ModeratorAccess.HasRole(db, moderatorId, ct)) return Forbidden();
-        if (!ReasonValid(request.Reason) || request.Action is not (ModerationAction.Resolve or ModerationAction.Dismiss or ModerationAction.RemoveContent)) return Invalid();
+        if (!ModerationRules.IsValidReportDecision(request.Action, request.Reason)) return Invalid();
         var target = await db.ContentReports.Where(item => item.Id == id).Select(item => new { LocationId = item.LocationId ?? item.Session!.LocationId, item.SessionId }).SingleOrDefaultAsync(ct);
         if (target is null) return Missing();
         var location = (await LocationLocks.Update(db, target.LocationId, ct))!;
@@ -110,7 +110,6 @@ public sealed class ModerationCommands(AppDbContext db, ModerationReads reads, S
         return JsonSerializer.Serialize(new { Location = await reads.Snapshot(location, ct), Sessions = await db.Sessions.AsNoTracking()
             .Where(item => item.LocationId == location.Id).OrderBy(item => item.Id).Select(item => new { item.Id, item.CancelledAt, item.CancellationReason }).ToArrayAsync(ct) }, MutationResult.JsonOptions);
     }
-    private static bool ReasonValid(string? reason) => reason?.Trim().Length is >= 10 and <= 1000;
     private static MutationResult Invalid() => MutationResult.Error(400, "decision_fields", "Выбери допустимое решение и укажи причину от 10 до 1000 символов.");
     private static MutationResult Missing() => MutationResult.Error(404, "case_missing", "Заявка или жалоба не найдена.");
     private static MutationResult Closed() => MutationResult.Error(409, "case_closed", "По этой записи уже принято решение. Обнови очередь.");

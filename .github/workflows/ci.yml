@@ -30,11 +30,23 @@ jobs:
       - run: dotnet restore SteamIRL.sln
       - run: dotnet build SteamIRL.sln -c Release --no-restore
       - run: dotnet test SteamIRL.sln -c Release --no-build --no-restore --logger trx --results-directory TestResults
+      - name: Enforce 70% domain line coverage
+        run: >-
+          dotnet test tests/SteamIRL.Domain.UnitTests/SteamIRL.Domain.UnitTests.csproj
+          -c Release --no-build --no-restore
+          /p:CollectCoverage=true
+          /p:CoverletOutput=TestResults/domain-coverage/coverage
+          /p:CoverletOutputFormat=cobertura
+          /p:Threshold=70
+          /p:ThresholdType=line
+          '/p:Include=[SteamIRL.Domain]*'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: backend-test-results
-          path: TestResults
+          path: |
+            TestResults
+            tests/SteamIRL.Domain.UnitTests/TestResults/domain-coverage
       - name: Stop isolated test database
         if: always()
         run: docker rm -f steamirl-test-postgres
@@ -51,6 +63,7 @@ jobs:
           cache: npm
           cache-dependency-path: src/SteamIRL.Web/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - run: node --test ../../tests/SteamIRL.Web.Tests/map-math.test.mjs ../../tests/SteamIRL.Web.Tests/session-time.test.mjs
   containers:
@@ -58,6 +71,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/SteamIRL.Web/package-lock.json
+      - name: Validate production deployment configuration
+        shell: pwsh
+        run: ./scripts/Test-ProductionConfiguration.ps1
+      - name: Validate Caddy TLS configuration
+        run: docker run --rm -e APP_DOMAIN=steamirl.example.com -e ACME_EMAIL=admin@example.com -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile
       - name: Generate ephemeral container credentials
         shell: bash
         run: |
@@ -71,6 +94,9 @@ jobs:
       - name: Check catalogue and access through the web proxy
         run: |
           curl --fail --retry 5 --retry-all-errors http://localhost:8088/health/ready
+          curl --fail http://localhost:8088/openapi/v1.json > openapi.json
+          node -e "const d=require('./openapi.json');if(!d.paths?.['/api/sessions'])process.exit(1)"
+          node -e "const d=require('./openapi.json');if(!d.paths?.['/api/me/library'])process.exit(1)"
           curl --fail http://localhost:8088/api/activities > activities.json
           node -e "const a=require('./activities.json');if(a.length!==4||!a.some(x=>x.slug==='volleyball'))process.exit(1)"
           curl --fail http://localhost:8088/api/locations > locations.json
@@ -79,6 +105,19 @@ jobs:
           node -e "const p=require('./sessions.json');if(!Array.isArray(p.items)||p.items.length!==0)process.exit(1)"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8088/api/moderation/submissions)" = "401"
           docker compose exec -T postgres psql -U steamirl_admin -d steamirl -v ON_ERROR_STOP=1 -Atc "SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolbypassrls FROM pg_roles WHERE rolname='steamirl_app'" | grep -qx t
+      - name: Run browser end-to-end tests
+        working-directory: src/SteamIRL.Web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-e2e-report
+          path: |
+            src/SteamIRL.Web/playwright-report
+            src/SteamIRL.Web/test-results
       - name: Container logs
         if: failure()
         run: docker compose logs --no-color

@@ -1,6 +1,6 @@
 # Словарь данных SteamIRL
 
-Сгенерирован из PostgreSQL после шести миграций. Имена, типы, NULL, значения по умолчанию, ключи и индексы читаются из системного каталога; строки пользователей не выгружаются. Время — `timestamptz` (UTC-момент), UI показывает Europe/Vilnius.
+Сгенерирован из PostgreSQL после семи миграций. Имена, типы, NULL, значения по умолчанию, ключи и индексы читаются из системного каталога; строки пользователей не выгружаются. Время — `timestamptz` (UTC-момент), UI показывает Europe/Vilnius.
 
 ## public.AspNetRoleClaims
 
@@ -493,6 +493,27 @@
 
 - `CREATE INDEX "IX_submission_activities_ActivityId" ON public.submission_activities USING btree ("ActivityId")`.
 - `CREATE UNIQUE INDEX "PK_submission_activities" ON public.submission_activities USING btree ("SubmissionId", "ActivityId")`.
+
+## public.user_library_activities
+
+Игры, добавленные в библиотеку конкретного аккаунта. Начальная миграция заполняет Volleyball и Basketball только для уже существующих аккаунтов; новая регистрация оставляет библиотеку пустой.
+
+| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| --- | --- | --- | --- | --- |
+| user_id | uuid | True | — | Идентификатор аккаунта |
+| activity_id | uuid | True | — | Активность справочника |
+| added_at | timestamp with time zone | True | — | Время добавления активности в библиотеку |
+
+Ограничения:
+
+- `FK_user_library_activities_AspNetUsers_user_id`: `FOREIGN KEY (user_id) REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
+- `FK_user_library_activities_activities_activity_id`: `FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE RESTRICT`.
+- `PK_user_library_activities`: `PRIMARY KEY (user_id, activity_id)`.
+
+Индексы:
+
+- `CREATE INDEX ix_user_library_activities_activity_id ON public.user_library_activities USING btree (activity_id)`.
+- `CREATE UNIQUE INDEX "PK_user_library_activities" ON public.user_library_activities USING btree (user_id, activity_id)`.
 
 ## reporting.account_directory
 

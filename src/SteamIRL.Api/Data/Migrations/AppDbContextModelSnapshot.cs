@@ -310,6 +310,28 @@ namespace SteamIRL.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SteamIRL.Api.Features.Library.UserLibraryActivity", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.HasKey("UserId", "ActivityId");
+
+                    b.HasIndex("ActivityId")
+                        .HasDatabaseName("ix_user_library_activities_activity_id");
+
+                    b.ToTable("user_library_activities", (string)null);
+                });
+
             modelBuilder.Entity("SteamIRL.Api.Features.Locations.Location", b =>
                 {
                     b.Property<Guid>("Id")
@@ -939,6 +961,25 @@ namespace SteamIRL.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SteamIRL.Api.Features.Library.UserLibraryActivity", b =>
+                {
+                    b.HasOne("SteamIRL.Api.Features.Activities.Activity", "Activity")
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SteamIRL.Api.Features.Accounts.ApplicationUser", "User")
+                        .WithMany("Library")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Activity");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SteamIRL.Api.Features.Locations.LocationActivity", b =>
                 {
                     b.HasOne("SteamIRL.Api.Features.Activities.Activity", "Activity")
@@ -1093,6 +1134,8 @@ namespace SteamIRL.Api.Data.Migrations
 
             modelBuilder.Entity("SteamIRL.Api.Features.Accounts.ApplicationUser", b =>
                 {
+                    b.Navigation("Library");
+
                     b.Navigation("Profile")
                         .IsRequired();
                 });

@@ -3,10 +3,6 @@ using SteamIRL.Api.Features.Locations;
 
 namespace SteamIRL.Api.Features.Sessions;
 
-public enum SessionKind { Planned = 1, Immediate = 2 }
-public enum SkillLevel { Beginner = 1, Intermediate = 2, Advanced = 3 }
-public enum EquipmentStatus { NotSpecified, BallAvailable, BallNeeded }
-
 public sealed class GameSession
 {
     public Guid Id { get; set; }

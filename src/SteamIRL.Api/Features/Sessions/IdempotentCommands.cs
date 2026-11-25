@@ -11,7 +11,7 @@ public sealed class IdempotentCommands(AppDbContext db, SessionQueries queries)
     public async Task<MutationResult> Run(Guid userId, string key, string operation, object payload,
         Func<Task<MutationResult>> execute, CancellationToken ct, Func<Task<bool>>? authorize = null)
     {
-        if (key.Length is < 8 or > 128 || key.Any(c => c < 33 || c > 126))
+        if (!RequestRules.IsValidIdempotencyKey(key))
             return MutationResult.Error(400, "idempotency_key", "Нужен Idempotency-Key длиной 8–128 печатных символов без пробелов.");
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, MutationResult.JsonOptions))));
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

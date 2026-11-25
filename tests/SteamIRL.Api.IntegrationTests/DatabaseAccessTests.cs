@@ -79,6 +79,9 @@ public sealed class DatabaseAccessTests(DatabaseAccessFixture fixture) : IClassF
     public async Task Full_moderation_and_game_flow_runs_with_application_privileges()
     {
         var actor = await Register(); using var client = actor.Client;
+        using var library = await client.GetAsync("/api/me/library");
+        Assert.Equal(HttpStatusCode.OK, library.StatusCode);
+        Assert.Empty((await library.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());
         using var administrative = new ApiFactory(fixture.MigratorConnection);
         await ModeratorAccess.ChangeRole(administrative.Services, actor.Id, true);
         using var proposal = await Send(client, "/api/location-submissions", new SubmissionRequest($"[QA] права {Guid.NewGuid():N}", "Тестовый ориентир", 54.7m, 25.3m, [Guid.Parse("11111111-1111-4111-8111-111111111111")]));

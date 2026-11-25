@@ -8,6 +8,7 @@ $purpose = @{
  activities='Управляемый справочник видов спорта (US03).'; locations='Площадка и её текущая одобренная/ожидающая версия (US03,05,06,14).';
  location_activities='Связь площадки и активности; отключение без удаления истории.'; sessions='Приглашение на игру, дополнительные места и срок действия (US08–11).';
  participations='Отклик игрока; намерение прийти, без подтверждения присутствия (US10).'; public_profiles='Публичный псевдоним отдельно от приватного аккаунта (US02).';
+ user_library_activities='Игры, добавленные в библиотеку аккаунта; новые аккаунты начинают с пустой библиотекой.';
  location_submissions='Новая площадка или версия исправления, ожидающая проверки (US05–06).'; submission_activities='Предложенные активности конкретной заявки.';
  content_reports='Приватная жалоба с ровно одной типизированной целью (US13).'; moderation_decisions='Неизменяемое окончательное решение и исторические снимки аудита (US14).';
  idempotency_requests='Результат команды для безопасного повтора в течение 24 часов.'; AspNetUsers='Приватные данные авторизации ASP.NET Core Identity (US01).';
@@ -32,12 +33,13 @@ $fields = @{
  SecurityStamp='Метка изменения безопасности'; ConcurrencyStamp='Токен конкурентного обновления Identity'; PhoneNumber='Неиспользуемое сейчас служебное поле Identity, не собирается UI'; PhoneNumberConfirmed='Служебный признак Identity'; TwoFactorEnabled='Служебный признак Identity'; LockoutEnd='Окончание блокировки входа'; LockoutEnabled='Разрешена ли блокировка входа'; AccessFailedCount='Число неудачных входов';
  NormalizedName='Нормализованное имя роли'; ClaimType='Тип утверждения'; ClaimValue='Значение утверждения'; LoginProvider='Провайдер входа'; ProviderKey='Идентификатор у провайдера'; ProviderDisplayName='Название провайдера'; Value='Служебное значение токена'; MigrationId='Идентификатор применённой миграции'; ProductVersion='Версия EF Core';
  slug='Уникальное техническое имя активности'; user_id='Идентификатор аккаунта'; display_name='Публичный псевдоним'; email_masked='Полная маска email; исходный адрес не выдаётся';
+ added_at='Время добавления активности в библиотеку';
  location_id='Площадка'; location_name='Название площадки'; updated_at='Время обновления площадки'; activity_id='Активность'; activity_slug='Техническое имя активности'; activity_name='Название активности';
  session_id='Приглашение'; additional_capacity='Количество дополнительных мест'; active_participants='Активные отклики, не подтверждённые посетители'; remaining_places='Свободные дополнительные места'; starts_at='Начало'; ends_at='Окончание'; status='Cancelled → Expired → Full → Open, вычисляется при чтении'
 }
 function Cell($value) { if ($null -eq $value -or "$value" -eq '') { return '—' }; return ("$value".Replace('|','\|').Replace("`n",' ')) }
 $lines = New-Object 'System.Collections.Generic.List[string]'
-$lines.Add('# Словарь данных SteamIRL'); $lines.Add(''); $lines.Add('Сгенерирован из PostgreSQL после шести миграций. Имена, типы, NULL, значения по умолчанию, ключи и индексы читаются из системного каталога; строки пользователей не выгружаются. Время — `timestamptz` (UTC-момент), UI показывает Europe/Vilnius.');
+$lines.Add('# Словарь данных SteamIRL'); $lines.Add(''); $lines.Add('Сгенерирован из PostgreSQL после семи миграций. Имена, типы, NULL, значения по умолчанию, ключи и индексы читаются из системного каталога; строки пользователей не выгружаются. Время — `timestamptz` (UTC-момент), UI показывает Europe/Vilnius.');
 foreach ($table in $tables) {
  $lines.Add(''); $lines.Add("## $($table.schema_name).$($table.table_name)"); $lines.Add(''); $lines.Add($purpose[$table.table_name]); $lines.Add('');
  $lines.Add('| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |'); $lines.Add('| --- | --- | --- | --- | --- |');
@@ -51,7 +53,7 @@ foreach ($table in $tables) {
 }
 [IO.File]::WriteAllLines((Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) 'data-dictionary.md'),$lines,[Text.UTF8Encoding]::new($false))
 $diagram=New-Object 'System.Collections.Generic.List[string]'
-$diagram.Add('# Логическая схема реализованной БД'); $diagram.Add(''); $diagram.Add('Схема связей реализованных таблиц после шести миграций. PK/FK и ограничения перечислены в [словаре данных](data-dictionary.md). Параллельные FK к одной таблице обозначают разные роли аккаунта. Планируемые функции описаны отдельно в [соответствии BA](ba-traceability.md).'); $diagram.Add(''); $diagram.Add('```mermaid'); $diagram.Add('erDiagram');
+$diagram.Add('# Логическая схема реализованной БД'); $diagram.Add(''); $diagram.Add('Схема связей реализованных таблиц после семи миграций. PK/FK и ограничения перечислены в [словаре данных](data-dictionary.md). Параллельные FK к одной таблице обозначают разные роли аккаунта. Планируемые функции описаны отдельно в [соответствии BA](ba-traceability.md).'); $diagram.Add(''); $diagram.Add('```mermaid'); $diagram.Add('erDiagram');
 foreach ($table in $tables | Where-Object {$_.kind -eq 'r' -and $_.table_name -ne '__EFMigrationsHistory'}) {
  foreach ($fk in @($table.constraints | Where-Object {$_.type -eq 'f'})) {
   $parentCardinality=if ($fk.optional) {'|o'} else {'||'}

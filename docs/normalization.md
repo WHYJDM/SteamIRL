@@ -8,7 +8,7 @@
 
 ## 2НФ
 
-У связей составные ключи: `(LocationId,ActivityId)`, `(SubmissionId,ActivityId)`, `(SessionId,UserId)`, `(UserId,RoleId)`. Условия участия (`JoinedAt`, `LeftAt`) зависят от всей пары «игра + пользователь»; `IsEnabled` — от всей пары «площадка + активность». Название спорта не копируется в строку участия или связи.
+У связей составные ключи: `(LocationId,ActivityId)`, `(SubmissionId,ActivityId)`, `(SessionId,UserId)`, `(UserId,RoleId)`, `(user_id,activity_id)` для библиотеки. Условия участия (`JoinedAt`, `LeftAt`) зависят от всей пары «игра + пользователь»; `IsEnabled` — от всей пары «площадка + активность». Название спорта не копируется в строку участия или связи.
 
 ## 3НФ предметных фактов
 
@@ -17,6 +17,7 @@
 | activities | id → slug, name, description; slug — альтернативный уникальный идентификатор | Название спорта хранится в справочнике |
 | locations | Id → текущие название, адрес, координаты, доступ, состояние и версия | Пользователи и виды спорта не описываются в строке площадки |
 | public_profiles | UserId → DisplayName | Email и хеш находятся в приватном Identity-аккаунте |
+| user_library_activities | (user_id,activity_id) → added_at | Название и описание игры остаются в `activities` |
 | sessions | Id → пара площадка/активность, OrganiserId, вид, время, вместимость, уровень, инвентарь, отмена | Названия площадки/спорта/организатора получаются JOIN; числа участников и статус вычисляются |
 | participations | (SessionId,UserId) → JoinedAt, LeftAt | Вместимость и сведения аккаунта не дублируются |
 | location_activities | (LocationId,ActivityId) → IsEnabled | Названия площадки и спорта не дублируются |

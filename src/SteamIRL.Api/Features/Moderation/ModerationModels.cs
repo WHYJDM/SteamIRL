@@ -5,12 +5,6 @@ using SteamIRL.Api.Features.Sessions;
 
 namespace SteamIRL.Api.Features.Moderation;
 
-public enum SubmissionKind { New, Correction }
-public enum SubmissionState { Pending, Approved, Rejected }
-public enum ReportReason { Inaccurate = 1, Spam, Abuse, AccessIssue, Safety, Other }
-public enum ReportState { Open, Resolved, Dismissed }
-public enum ModerationAction { Approve = 1, Reject, Resolve, Dismiss, RemoveContent }
-
 public sealed class LocationSubmission
 {
     public Guid Id { get; set; }

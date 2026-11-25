@@ -6,6 +6,9 @@ COPY src/SteamIRL.Web/ ./
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine
-COPY src/SteamIRL.Web/nginx.conf /etc/nginx/conf.d/default.conf
+ENV API_HOST=api:8080 \
+    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER=^(API_HOST|NGINX_LOCAL_RESOLVERS)$
+COPY src/SteamIRL.Web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

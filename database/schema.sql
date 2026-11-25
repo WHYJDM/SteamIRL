@@ -817,3 +817,38 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261124141404_AccountActivityLibrary') THEN
+    CREATE TABLE user_library_activities (
+        user_id uuid NOT NULL,
+        activity_id uuid NOT NULL,
+        added_at timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_user_library_activities" PRIMARY KEY (user_id, activity_id),
+        CONSTRAINT "FK_user_library_activities_AspNetUsers_user_id" FOREIGN KEY (user_id) REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_user_library_activities_activities_activity_id" FOREIGN KEY (activity_id) REFERENCES activities (id) ON DELETE RESTRICT
+    );
+
+    CREATE INDEX ix_user_library_activities_activity_id ON user_library_activities (activity_id);
+
+    -- One-time demo backfill for accounts that already exist during this migration.
+    -- Registration intentionally does not add games to new accounts.
+    INSERT INTO user_library_activities (user_id, activity_id, added_at)
+    SELECT users."Id", activities.id, CURRENT_TIMESTAMP
+    FROM "AspNetUsers" AS users
+    CROSS JOIN activities
+    WHERE activities.slug IN ('volleyball', 'basketball');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261124141404_AccountActivityLibrary') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261124141404_AccountActivityLibrary', '10.0.5');
+    END IF;
+END $EF$;
+COMMIT;
+
