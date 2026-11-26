@@ -1,0 +1,57 @@
+.steam-topbar {
+  --header-ink: #172e24;
+  --header-green: #193e2c;
+  --header-green-hover: #2b5339;
+  --header-muted: #536358;
+  --header-border: #d8dfd1;
+  --header-paper: #fffef9;
+  --header-accent: #d5f37c;
+  position: relative;
+  z-index: 1000;
+  min-height: 88px;
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: 0 28px;
+  color: var(--header-ink);
+  background: rgba(255, 254, 249, .97);
+  border-bottom: 1px solid var(--header-border);
+  box-shadow: 0 8px 28px rgba(25, 62, 44, .05);
+}
+
+.steam-wordmark { display: flex; align-items: center; gap: 11px; color: var(--header-ink); font-size: 21px; font-weight: 800; letter-spacing: -.55px; }
+.steam-wordmark span { width: 36px; height: 36px; display: grid; place-items: center; color: var(--header-ink); background: var(--header-accent); border-radius: 50%; font-size: 22px; font-weight: 500; }
+.steam-primary-nav { min-width: 0; align-self: stretch; display: flex; align-items: stretch; gap: clamp(12px, 1.7vw, 28px); overflow: visible; scrollbar-width: none; }
+.steam-primary-nav::-webkit-scrollbar { display: none; }
+.steam-primary-nav a { flex: 0 0 auto; display: flex; align-items: center; color: #4d6256; border-bottom: 3px solid transparent; font-size: 11px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; }
+.steam-primary-nav .steam-profile-nav-name { max-width: 180px; overflow: hidden; color: var(--header-green); text-overflow: ellipsis; letter-spacing: .35px; }
+.steam-primary-nav a:hover { color: var(--header-green); }
+.steam-primary-nav .active { color: var(--header-green); border-bottom-color: var(--header-accent); }
+.steam-moderation-nav { position: relative; flex: 0 0 auto; display: flex; align-items: stretch; }.steam-moderation-nav > button { display: flex; align-items: center; gap: 5px; padding: 0; color: #4d6256; background: transparent; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: 1px; cursor: pointer; }.steam-moderation-nav > button:hover, .steam-moderation-nav > button[aria-expanded=true] { color: var(--header-green); }.steam-moderation-nav > button.active { color: var(--header-green); border-bottom-color: var(--header-accent); }
+.steam-moderation-menu { width: 230px; position: absolute; z-index: 1002; top: calc(100% + 2px); right: 0; overflow: hidden; padding: 6px 0; color: #edf4ef; background: color-mix(in srgb, var(--header-accent) 18%, #101713); border: 1px solid color-mix(in srgb, var(--header-accent) 34%, #111); box-shadow: 0 14px 32px rgba(0,0,0,.34); font-size: 12px; font-weight: 550; letter-spacing: 0; }.steam-moderation-menu > a { min-height: 38px; display: flex; align-items: center; padding: 0 15px; }.steam-moderation-menu > a:hover { color: #fff; background: color-mix(in srgb, var(--header-accent) 34%, #203027); }
+
+.steam-account { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--header-muted); font-size: 11px; font-weight: 800; white-space: nowrap; }
+.steam-account > a, .steam-account > button { min-height: 40px; display: inline-flex; align-items: center; padding: 0 10px; color: var(--header-muted); background: transparent; border: 0; border-radius: 7px; font: inherit; cursor: pointer; }
+.steam-account > a:hover, .steam-account > button:hover { color: var(--header-green); }
+.steam-account > a:last-child { padding: 0 14px; color: #fff; background: var(--header-green); }
+.steam-account > a:last-child:hover { color: #fff; background: var(--header-green-hover); }
+.steam-account > a.active { color: var(--header-green); background: #e8eee2; box-shadow: inset 0 -3px var(--header-accent); }
+.steam-account > button.steam-account-profile { max-width: 210px; gap: 8px; padding: 0 9px; color: var(--header-muted); background: transparent; }
+.steam-account > button.steam-account-profile:hover, .steam-account > button.steam-account-profile[aria-expanded=true] { color: var(--header-green); background: #eef2e9; }
+.steam-account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1; }.steam-account-caret { width: 15px; height: 27px; flex: 0 0 15px; display: grid; place-items: center; margin-left: -3px; line-height: 1; font-size: 11px; transform: translateY(-1px); }
+.steam-account-avatar { width: 27px; height: 27px; flex: 0 0 27px; overflow: hidden; display: grid; place-items: center; color: #14261c; background: var(--account-accent); border-radius: 3px; font-size: 12px; }.steam-account-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.steam-account-menu { width: 218px; position: absolute; z-index: 1001; top: calc(100% + 2px); right: 0; display: flex; flex-direction: column; overflow: hidden; padding: 6px 0; color: #f1f4f8; background: color-mix(in srgb, var(--account-accent) 20%, #101713); border: 1px solid color-mix(in srgb, var(--account-accent) 38%, #111); box-shadow: 0 14px 32px rgba(0,0,0,.38); font-size: 12px; font-weight: 500; white-space: normal; }.steam-account-menu > a, .steam-account-menu > button { width: 100%; min-height: 36px; display: flex; align-items: center; padding: 0 16px; color: inherit; background: transparent; border: 0; border-radius: 0; font: inherit; text-align: left; cursor: pointer; }.steam-account-menu > a:hover, .steam-account-menu > button:hover { color: #fff; background: color-mix(in srgb, var(--account-accent) 38%, #202b25); }.steam-account-menu > button:nth-of-type(2) { margin-top: 5px; border-top: 1px solid color-mix(in srgb, var(--account-accent) 35%, transparent); }.steam-account-menu > button:disabled { opacity: .6; cursor: wait; }.steam-account-menu > p { margin: 5px 12px 7px; color: #ffb5a7; font-size: 10px; line-height: 1.4; }
+
+@media (max-width: 1080px) {
+  .steam-topbar { grid-template-columns: 205px minmax(0, 1fr) auto; gap: 14px; padding-inline: 20px; }
+  .steam-primary-nav { gap: 15px; }
+  .steam-primary-nav a { font-size: 10px; letter-spacing: .7px; }
+}
+
+@media (max-width: 780px) {
+  .steam-topbar { min-height: 118px; grid-template-columns: 1fr auto; gap: 7px 12px; padding: 12px 16px 0; }
+  .steam-primary-nav { grid-column: 1 / -1; grid-row: 2; min-height: 42px; gap: 20px; overflow-x: auto; }
+  .steam-moderation-menu { position: fixed; top: 112px; right: 16px; }
+  .steam-account > a { padding-inline: 7px; }
+}

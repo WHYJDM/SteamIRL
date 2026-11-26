@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { ApiError, getPublicProfile, login, register, updateProfile } from './api'
-import type { PublicProfile } from './api'
+import type { CSSProperties, FormEvent } from 'react'
+import { ApiError, createProfileComment, deleteProfileComment, getProfileComments, getPublicProfile, login, register, updateProfile } from './api'
+import type { ProfileComment, PublicProfile } from './api'
 import { useAuth } from './AuthContext'
 
 export function useRoute() {
@@ -9,15 +9,6 @@ export function useRoute() {
   const [route, setRoute] = useState(read)
   useEffect(() => { const changed = () => { setRoute(read()); if (window.location.hash.startsWith('#/')) window.scrollTo(0, 0) }; window.addEventListener('hashchange', changed); return () => window.removeEventListener('hashchange', changed) }, [])
   return route
-}
-
-export function AccountNavigation() {
-  const { user, error, retry } = useAuth()
-  if (error) return <button className="text-button" onClick={retry}>Повторить проверку входа</button>
-  if (user === undefined) return <span className="account-loading" role="status">Проверяем вход…</span>
-  return <nav className="account-nav" aria-label="Аккаунт">{user
-    ? <><a href="#/sessions">Все игры</a><a href="#/my-games">Мои игры</a><a href="#/contributions">Мои обращения</a>{user.isModerator && <a href="#/moderation">Модерация</a>}<a className="account-link" href="#/me">Мой профиль</a></>
-    : <><a href="#/sessions">Игры</a><a href="#/login">Войти</a><a className="account-link" href="#/register">Создать аккаунт</a></>}</nav>
 }
 
 export function AccountPage({ route }: { route: string }) {
@@ -84,32 +75,9 @@ function AuthForm({ mode, returnTo }: { mode: 'login' | 'register'; returnTo: st
 }
 
 function MyProfile() {
-  const { user, setUser, signOut } = useAuth()
-  const [name, setName] = useState(user?.displayName ?? '')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy) return
-    setBusy(true); setError(''); setSuccess('')
-    try { const updated = await updateProfile(name); setUser(updated); setName(updated.displayName); setSuccess('Профиль сохранён.') }
-    catch (failure) { if (failure instanceof ApiError && failure.status === 401) setUser(null); else setError(failure instanceof Error ? failure.message : 'Не удалось сохранить профиль.') }
-    finally { setBusy(false) }
-  }
-  async function leave() {
-    if (busy) return
-    setBusy(true); setError(''); setSuccess('')
-    try { await signOut(); window.location.hash = '/' }
-    catch (failure) { if (failure instanceof ApiError && failure.status === 401) setUser(null); else setError(failure instanceof Error ? failure.message : 'Не удалось выйти.'); setBusy(false) }
-  }
+  const { user } = useAuth()
   if (!user) return null
-  return <section className="account-panel" aria-labelledby="profile-title"><a className="back-link" href="#/">← К активностям</a><p className="eyebrow">Личный кабинет</p><h1 id="profile-title">Мой профиль</h1>
-    <div className="private-email"><span>Email · виден только тебе</span><strong>{user.email}</strong></div>
-    <form onSubmit={save} aria-busy={busy}><fieldset disabled={busy}><div className="form-field"><label htmlFor="profile-name">Публичный псевдоним</label><input id="profile-name" name="displayName" autoComplete="nickname" required minLength={2} maxLength={60} value={name} onChange={e => { setName(e.target.value); setSuccess('') }} /><span className="field-hint">От 2 до 60 символов. Этот псевдоним увидят другие игроки.</span></div><button className="submit-button" type="submit">{busy ? 'Подожди…' : 'Сохранить профиль'}</button></fieldset></form>
-    {error && <p className="form-error" role="alert">{error}</p>}{success && <p className="form-success" role="status">{success}</p>}
-    <a className="public-profile-link" href={`#/profiles/${user.id}`}>Посмотреть публичный профиль ↗</a>
-    <button className="logout-button" disabled={busy} onClick={leave}>Выйти из аккаунта</button>
-  </section>
+  return <ProfileVisual profileId={user.id} displayName={user.displayName} avatarUrl={user.avatarUrl} backgroundUrl={user.backgroundUrl} themeColor={user.themeColor} own />
 }
 
 function PublicProfilePage({ id }: { id: string }) {
@@ -122,7 +90,119 @@ function PublicProfilePage({ id }: { id: string }) {
     })
     return () => controller.abort()
   }, [id])
-  return <section className="account-panel"><a className="back-link" href="#/">← К активностям</a><p className="eyebrow">Публичный профиль</p>
-    {error ? <><h1>Профиль недоступен</h1><p role="alert">{error}</p></> : profile ? <><div className="profile-avatar" aria-hidden="true">{profile.displayName.slice(0, 1).toLocaleUpperCase()}</div><h1 className="public-name">{profile.displayName}</h1><p className="form-intro">Игрок SteamIRL</p></> : <p role="status">Загружаем профиль…</p>}
+  if (error) return <section className="account-panel"><h1>Профиль недоступен</h1><p role="alert">{error}</p></section>
+  return profile ? <ProfileVisual profileId={profile.id} displayName={profile.displayName} avatarUrl={profile.avatarUrl} backgroundUrl={profile.backgroundUrl} themeColor={profile.themeColor} /> : <p className="notice" role="status">Загружаем профиль…</p>
+}
+
+type ProfileAppearance = { displayName: string; avatarUrl: string; backgroundUrl: string; themeColor: string }
+
+function ProfileVisual({ profileId, displayName, avatarUrl = '', backgroundUrl = '', themeColor = '#d5f37c', own = false }: { profileId: string; displayName: string; avatarUrl?: string; backgroundUrl?: string; themeColor?: string; own?: boolean }) {
+  const { user: viewer, setUser } = useAuth()
+  const initialAppearance = { displayName, avatarUrl, backgroundUrl, themeColor: /^#[0-9a-f]{6}$/i.test(themeColor) ? themeColor : '#d5f37c' }
+  const [appearance, setAppearance] = useState<ProfileAppearance>(initialAppearance)
+  const [draft, setDraft] = useState<ProfileAppearance>(initialAppearance)
+  const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [comments, setComments] = useState<ProfileComment[] | null>(null)
+  const [commentBody, setCommentBody] = useState('')
+  const [commentBusy, setCommentBusy] = useState(false)
+  const [commentError, setCommentError] = useState('')
+  const initial = appearance.displayName.trim().slice(0, 1).toLocaleUpperCase('ru') || 'S'
+  const profileStyle = { '--profile-accent': appearance.themeColor } as CSSProperties
+
+  useEffect(() => {
+    const controller = new AbortController(); setComments(null); setCommentError('')
+    getProfileComments(profileId, controller.signal).then(setComments).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setCommentError(failure instanceof Error ? failure.message : 'Не удалось загрузить комментарии.')
+    })
+    return () => controller.abort()
+  }, [profileId])
+
+  async function saveAppearance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!own || busy) return
+    setBusy(true); setSaveError('')
+    try {
+      const updated = await updateProfile(draft)
+      const saved = { displayName: updated.displayName, avatarUrl: updated.avatarUrl ?? '', backgroundUrl: updated.backgroundUrl ?? '', themeColor: updated.themeColor ?? '#d5f37c' }
+      setAppearance(saved); setDraft(saved); setUser(updated); setEditing(false)
+    } catch (failure) { setSaveError(failure instanceof Error ? failure.message : 'Не удалось сохранить оформление профиля.') }
+    finally { setBusy(false) }
+  }
+
+  async function submitComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const body = commentBody.trim()
+    if (!viewer || !body || commentBusy) return
+    setCommentBusy(true); setCommentError('')
+    try {
+      const created = await createProfileComment(profileId, body)
+      setComments(value => [created, ...(value ?? [])]); setCommentBody('')
+    } catch (failure) { setCommentError(failure instanceof Error ? failure.message : 'Не удалось отправить комментарий.') }
+    finally { setCommentBusy(false) }
+  }
+
+  async function removeComment(commentId: string) {
+    if (!viewer || commentBusy) return
+    setCommentBusy(true); setCommentError('')
+    try { await deleteProfileComment(profileId, commentId); setComments(value => value?.filter(comment => comment.id !== commentId) ?? []) }
+    catch (failure) { setCommentError(failure instanceof Error ? failure.message : 'Не удалось удалить комментарий.') }
+    finally { setCommentBusy(false) }
+  }
+
+  return <section className="steam-profile" aria-labelledby="profile-title" style={profileStyle}>
+    <div className="steam-profile-backdrop" aria-hidden="true">{appearance.backgroundUrl && <img src={appearance.backgroundUrl} alt="" onError={event => { event.currentTarget.hidden = true }} onLoad={event => { event.currentTarget.hidden = false }} />}<span /><i /><b /></div>
+    <div className="steam-profile-shell">
+      <header className="steam-profile-hero">
+        <div className="steam-profile-avatar" aria-hidden="true"><span>{initial}</span>{appearance.avatarUrl && <img src={appearance.avatarUrl} alt="" onError={event => { event.currentTarget.hidden = true }} onLoad={event => { event.currentTarget.hidden = false }} />}</div>
+        <div className="steam-profile-identity"><h1 id="profile-title">{appearance.displayName}</h1></div>
+        <aside className="steam-profile-level"><div><strong>Уровень</strong><span>—</span></div><p><i aria-hidden="true">↗</i><span><strong>Уровень пока не рассчитан</strong><small>Визуальный макет профиля</small></span></p></aside>
+        <div className="steam-profile-actions" aria-label="Действия профиля"><button type="button" disabled={!own} onClick={() => { setDraft(appearance); setSaveError(''); setEditing(value => !value) }}>{own ? 'Редактировать профиль' : 'Написать'}</button><button type="button" disabled>Ещё…</button></div>
+      </header>
+
+      {own && editing && <form className="profile-appearance-editor" onSubmit={saveAppearance}>
+        <div className="profile-editor-heading"><div><p className="eyebrow">Оформление профиля</p><h2>Настроить внешний вид</h2></div><button type="button" onClick={() => { setDraft(appearance); setEditing(false); setSaveError('') }}>Закрыть</button></div>
+        <fieldset disabled={busy}>
+          <label><span>Псевдоним</span><input required minLength={2} maxLength={60} value={draft.displayName} onChange={event => setDraft(value => ({ ...value, displayName: event.target.value }))} /></label>
+          <label><span>Ссылка на аватар</span><input type="url" pattern="https://.*" value={draft.avatarUrl} onChange={event => setDraft(value => ({ ...value, avatarUrl: event.target.value }))} placeholder="https://example.com/avatar.jpg" /><small>Прямая HTTPS-ссылка на изображение.</small></label>
+          <label className="profile-editor-wide"><span>Ссылка на фоновое изображение</span><input type="url" pattern="https://.*" value={draft.backgroundUrl} onChange={event => setDraft(value => ({ ...value, backgroundUrl: event.target.value }))} placeholder="https://example.com/background.jpg" /><small>Изображение заполнит весь фон страницы профиля.</small></label>
+          <label className="profile-theme-color"><span>Цвет темы</span><div><input type="color" value={draft.themeColor} onChange={event => setDraft(value => ({ ...value, themeColor: event.target.value }))} /><input pattern="#[0-9a-fA-F]{6}" value={draft.themeColor} onChange={event => setDraft(value => ({ ...value, themeColor: event.target.value }))} aria-label="Цвет темы в формате HEX" /></div></label>
+        </fieldset>
+        {saveError && <p className="form-error" role="alert">{saveError}</p>}
+        <button className="profile-editor-save" type="submit" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить оформление'}</button>
+      </form>}
+
+      <div className="steam-profile-layout">
+        <main className="steam-profile-main">
+          <section className="profile-panel profile-favourite"><div className="profile-panel-title"><span>Любимая активность</span><small>Пока не выбрана</small></div><div className="profile-favourite-card"><div className="profile-activity-art" aria-hidden="true"><span>↗</span></div><div><p>Твоя главная активность</p><h2>Выбери любимый спорт</h2><span>Здесь позже появятся игровое время, достижения и недавняя активность.</span></div></div><div className="profile-progress"><span /><p>Данные появятся после подключения статистики профиля</p></div></section>
+          <section className="profile-panel profile-showcase"><div className="profile-panel-title"><span>Витрина сообщества</span><small>Макет</small></div><div className="profile-showcase-grid"><article><b aria-hidden="true">▧</b><strong>Скриншоты</strong><span>—</span></article><article><b aria-hidden="true">♡</b><strong>Обзоры</strong><span>—</span></article><article><b aria-hidden="true">◎</b><strong>Группы</strong><span>—</span></article></div></section>
+          <section className="profile-panel profile-feed"><div className="profile-panel-title"><span>Последняя активность</span></div><p>Здесь будет отображаться история игр и публикаций пользователя.</p></section>
+        </main>
+
+        <aside className="steam-profile-sidebar">
+          <section className="profile-side-card profile-online"><strong>Статус скрыт</strong><span>Онлайн-статус появится позже</span></section>
+          <section className="profile-side-card"><h2>Награды профиля <span>—</span></h2><div className="profile-badges" aria-hidden="true"><i>↗</i><i>★</i><i>●</i><i>◆</i></div></section>
+          <section className="profile-side-card profile-statistics"><h2>Статистика</h2><dl><dt>Активности</dt><dd>—</dd><dt>Игры</dt><dd>—</dd><dt>Обзоры</dt><dd>—</dd><dt>Скриншоты</dt><dd>—</dd><dt>Группы</dt><dd>—</dd></dl></section>
+          <section className="profile-side-card profile-groups"><h2>Группы</h2><div><span aria-hidden="true">?</span><p><strong>Пока нет групп</strong><small>Сообщества появятся здесь позже</small></p></div></section>
+        </aside>
+      </div>
+
+      <section className="profile-comments" aria-labelledby="profile-comments-title">
+        <div className="profile-comments-heading"><div><h2 id="profile-comments-title">Комментарии</h2><span>Все комментарии ({comments?.length ?? 0})</span></div></div>
+        <form className="profile-comment-composer" onSubmit={submitComment}>
+          <div className="profile-comment-avatar" aria-hidden="true"><span>{viewer?.displayName.trim().slice(0, 1).toLocaleUpperCase('ru') || '?'}</span>{viewer?.avatarUrl && <img src={viewer.avatarUrl} alt="" onError={event => { event.currentTarget.hidden = true }} onLoad={event => { event.currentTarget.hidden = false }} />}</div>
+          <input aria-label="Комментарий к профилю" placeholder={viewer ? 'Оставить комментарий' : 'Войди, чтобы оставить комментарий'} value={commentBody} onChange={event => setCommentBody(event.target.value)} maxLength={500} disabled={!viewer || commentBusy} required />
+          <button type="submit" disabled={!viewer || !commentBody.trim() || commentBusy}>{commentBusy ? 'Отправляем…' : 'Отправить'}</button>
+        </form>
+        {!viewer && <a className="profile-comments-login" href={`#/login?returnTo=${encodeURIComponent(`/profiles/${profileId}`)}`}>Войти, чтобы написать комментарий</a>}
+        {commentError && <p className="profile-comments-error" role="alert">{commentError}</p>}
+        {comments === null && !commentError && <p className="profile-comments-empty" role="status">Загружаем комментарии…</p>}
+        {comments?.length === 0 && <p className="profile-comments-empty">Пока нет комментариев</p>}
+        {!!comments?.length && <div className="profile-comments-list">{comments.map(comment => <article key={comment.id}>
+          <div className="profile-comment-avatar" aria-hidden="true"><span>{comment.authorName.trim().slice(0, 1).toLocaleUpperCase('ru') || '?'}</span>{comment.authorAvatarUrl && <img src={comment.authorAvatarUrl} alt="" onError={event => { event.currentTarget.hidden = true }} onLoad={event => { event.currentTarget.hidden = false }} />}</div>
+          <div><header><a href={`#/profiles/${comment.authorId}`}>{comment.authorName}</a><time dateTime={comment.createdAt}>{new Date(comment.createdAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></header><p>{comment.body}</p></div>
+          {viewer && (viewer.id === comment.authorId || viewer.id === profileId || viewer.isModerator) && <button type="button" onClick={() => removeComment(comment.id)} disabled={commentBusy}>Удалить</button>}
+        </article>)}</div>}
+      </section>
+    </div>
   </section>
 }

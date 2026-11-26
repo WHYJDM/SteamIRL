@@ -22,4 +22,13 @@ export function getLocations(activityId: string, signal: AbortSignal, page = 1, 
   return read<LocationPage>(`/api/locations?${query}`, signal)
 }
 export const getLocation = (id: string, signal: AbortSignal) => read<SportLocation>(`/api/locations/${encodeURIComponent(id)}`, signal)
+export async function removeLocation(id: string, reason: string) {
+  const csrfResponse = await fetch('/api/auth/csrf', { credentials: 'same-origin' })
+  if (!csrfResponse.ok) throw new Error('Не удалось подготовить удаление площадки.')
+  const csrf = await csrfResponse.json() as { token: string }
+  const result = await fetch(`/api/moderation/locations/${encodeURIComponent(id)}/remove`, { method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf.token }, body: JSON.stringify({ reason }) })
+  if (!result.ok) { const problem = await result.json().catch(() => ({})) as { title?: string; errors?: Record<string, string[]> }; throw new Error(problem.errors ? Object.values(problem.errors).flat()[0] : problem.title ?? 'Не удалось удалить площадку с карты.') }
+  return result.json() as Promise<{ id: string; status: 'Removed'; affectedSessions: number; removedAt: string }>
+}
 export const locationDate = (date: string) => new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Vilnius' }).format(new Date(date))

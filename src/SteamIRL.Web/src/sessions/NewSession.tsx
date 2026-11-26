@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAuth } from '../accounts/AuthContext'
-import { getLocation } from '../locations/api'
+import { getLocation, getLocations } from '../locations/api'
 import type { SportLocation } from '../locations/api'
+import { LocationMap } from '../locations/LocationMap'
 import { equipment, levels } from './api'
 import type { CreateSession, Equipment, SessionKind, SkillLevel } from './api'
 import { usePolling, useSessionCommand } from './hooks'
@@ -12,17 +13,44 @@ export function NewSession({ route }: { route: string }) {
   const params = new URLSearchParams(route.split('?')[1])
   const id = params.get('location') ?? ''
   const activitySlug = params.get('activity')
+  const activityId = params.get('activityId')
   const { user, error: authError, retry } = useAuth()
   const loader = useCallback((signal: AbortSignal) => getLocation(id, signal), [id])
   const { data: location, error, refresh } = usePolling(id, loader)
   if (authError) return <section className="account-panel"><h1>Аккаунт недоступен</h1><p role="alert">{authError}</p><button className="retry" onClick={retry}>Повторить</button></section>
   if (user === undefined) return <p className="notice" role="status">Проверяем вход…</p>
   if (!user) return <section className="account-panel"><h1>Создать игру</h1><p>Войди, чтобы пригласить других игроков.</p><a className="primary-link" href={`#/login?returnTo=${encodeURIComponent(route)}`}>Войти и вернуться к форме</a></section>
-  if (!id) return <section className="account-panel"><h1>Сначала выбери площадку</h1><a className="primary-link" href="#/">Открыть активности</a></section>
+  if (!id && activityId && activitySlug) return <SessionLocationPicker activityId={activityId} activitySlug={activitySlug} />
+  if (!id) return <section className="account-panel"><h1>Сначала выбери площадку</h1><a className="primary-link" href={activitySlug ? `#/activities/${activitySlug}` : '#/'}>Открыть площадки</a></section>
   if (error) return <section className="account-panel"><h1>Площадка недоступна</h1><p role="alert">{error}</p><button className="retry" onClick={refresh}>Повторить</button></section>
   if (!location) return <p className="notice" role="status">Загружаем площадку…</p>
   if (!location.activities.length) return <p className="notice">У этой площадки пока нет поддерживаемых активностей.</p>
   return <NewSessionForm key={`${location.id}/${activitySlug}`} location={location} activitySlug={activitySlug} />
+}
+
+function SessionLocationPicker({ activityId, activitySlug }: { activityId: string; activitySlug: string }) {
+  const loader = useCallback((signal: AbortSignal) => getLocations(activityId, signal), [activityId])
+  const { data, error, loading, refresh } = usePolling(`create/${activityId}`, loader)
+  const [selected, setSelected] = useState<SportLocation>()
+  const continueHref = selected ? `#/sessions/new?location=${selected.id}&activity=${encodeURIComponent(activitySlug)}` : ''
+  return <section className="game-form-page session-location-picker">
+    <a className="back-link" href={`#/activities/${activitySlug}`}>← К активности</a>
+    <p className="eyebrow">Первый шаг</p><h1>Выбери площадку</h1>
+    <p className="locations-intro">Игра должна быть привязана к месту. После выбора откроется форма события.</p>
+    {error && <div className="notice error" role="alert"><p>{error}</p><button className="retry" onClick={refresh}>Повторить загрузку</button></div>}
+    {loading && <p role="status">Загружаем площадки…</p>}
+    {!loading && data?.items.length === 0 && <div className="notice"><p>Для этого спорта пока нет площадок.</p><a href="#/locations/new">Предложить площадку</a></div>}
+    {!loading && data && data.items.length > 0 && <div className="session-location-picker-layout">
+      <div className="session-location-map"><h2>Выбрать на карте</h2>
+        <LocationMap locations={data.items} selected={selected} onSelect={setSelected} showHelp={false} />
+        {selected ? <div className="map-location-choice" aria-live="polite"><div><span>Выбрано</span><strong>{selected.name}</strong><small>{selected.address}</small></div><a href={continueHref}>Продолжить <span aria-hidden="true">↗</span></a></div>
+          : <p className="map-location-prompt">Нажми на маркер площадки, чтобы выбрать место игры.</p>}
+      </div>
+      <div className="session-location-list-column"><h2>Или выбрать из списка</h2><div className="session-location-list">{data.items.map(location => <a key={location.id} href={`#/sessions/new?location=${location.id}&activity=${encodeURIComponent(activitySlug)}`}>
+        <strong>{location.name}</strong><span>{location.address}</span><small>Выбрать и продолжить <span aria-hidden="true">↗</span></small>
+      </a>)}</div></div>
+    </div>}
+  </section>
 }
 
 function NewSessionForm({ location, activitySlug }: { location: SportLocation; activitySlug: string | null }) {

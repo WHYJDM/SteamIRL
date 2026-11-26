@@ -13,6 +13,8 @@ using System.Text.Json.Serialization;
 using SteamIRL.Api.Features.Activities;
 using SteamIRL.Api.Infrastructure;
 using SteamIRL.Api.Features.Library;
+using SteamIRL.Api.Features.ActivitySubmissions;
+using SteamIRL.Api.Features.Storefront;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
@@ -73,6 +75,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
         { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("comments", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous", _ => new FixedWindowRateLimiterOptions
+        { PermitLimit = 12, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 var app = builder.Build();
@@ -129,6 +135,8 @@ app.MapLocations();
 app.MapSessions();
 app.MapModeration();
 app.MapLibrary();
+app.MapActivitySubmissions();
+app.MapStoreEvent();
 app.Run();
 
 public partial class Program;

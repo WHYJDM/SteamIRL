@@ -82,6 +82,8 @@ public static class ModerationEndpoints
             Decide(id, "submission", request, context, db, idempotency, () => commands.Submission(UserId(context), id, request, context.RequestAborted)));
         moderation.MapPost("/reports/{id:guid}/decision", (Guid id, DecisionRequest request, HttpContext context, AppDbContext db, IdempotentCommands idempotency, ModerationCommands commands) =>
             Decide(id, "report", request, context, db, idempotency, () => commands.Report(UserId(context), id, request, context.RequestAborted)));
+        moderation.MapPost("/locations/{id:guid}/remove", async (Guid id, DirectRemovalRequest request, HttpContext context, ModerationCommands commands) =>
+            (await commands.RemoveLocation(UserId(context), id, request, context.RequestAborted)).ToResult(context));
     }
     private static async Task<IResult> Decide(Guid id, string type, DecisionRequest request, HttpContext context, AppDbContext db, IdempotentCommands idempotency, Func<Task<MutationResult>> execute)
         => (await idempotency.Run(UserId(context), Key(context), $"decision/{type}/{id}", request, execute, context.RequestAborted,

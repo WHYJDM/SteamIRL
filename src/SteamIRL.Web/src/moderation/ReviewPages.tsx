@@ -19,7 +19,7 @@ function Queue({ moderator }: { moderator: boolean }) {
   const { data, loading, error, refresh } = usePolling(path, loader)
   const prefix = moderator ? '/moderation' : ''
   return <section className="review-page"><p className="eyebrow">{moderator ? 'Проверка материалов' : 'Твой вклад в каталог'}</p><h1>{moderator ? 'Модерация' : 'Мои обращения'}</h1>
-    <div className="review-links"><a className="primary-link" href="#/locations/new">Предложить площадку</a>{moderator && <a href="#/contributions">Мои обращения</a>}</div>
+    <div className="review-links"><a className="primary-link" href="#/locations/new">Предложить площадку</a>{moderator && <><a href="#/moderation/activities">Заявки активностей</a><a href="#/contributions">Мои обращения</a></>}</div>
     <div className="review-links"><button className="retry" aria-pressed={tab === 'submissions'} onClick={() => { setTab('submissions'); setPage(1); setState('Pending') }}>Предложения площадок</button><button className="retry" aria-pressed={tab === 'reports'} onClick={() => { setTab('reports'); setPage(1); setState('Open') }}>Жалобы</button></div>
     {moderator && <div className="form-field"><label htmlFor="queue-state">Статус обращения</label><select id="queue-state" value={state} onChange={e => { setState(e.target.value); setPage(1) }}>{(tab === 'submissions' ? ['Pending', 'Approved', 'Rejected'] : ['Open', 'Resolved', 'Dismissed']).map(value => <option key={value} value={value}>{states[value]}</option>)}</select></div>}
     <button className="text-button" onClick={refresh}>Обновить обращения</button>

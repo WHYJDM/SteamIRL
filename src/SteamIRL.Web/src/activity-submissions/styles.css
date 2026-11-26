@@ -1,0 +1,45 @@
+.activity-submission-page { max-width: 1040px; margin: 0 auto; padding: 36px 0 70px; }
+.activity-submission-page > .back-link { display: inline-block; margin-bottom: 28px; }
+.activity-submission-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .7fr); gap: 40px; align-items: end; margin-bottom: 28px; }
+.activity-submission-heading h1, .activity-submission-login h1 { margin: 5px 0 0; font-size: clamp(34px, 5vw, 54px); letter-spacing: -2px; }
+.activity-submission-heading > p, .activity-submission-login > p { color: #536358; line-height: 1.75; }
+.activity-submission-form { padding: 28px; background: #fffef9; border: 1px solid #d8dfd1; box-shadow: 0 18px 55px rgba(25,62,44,.08); }
+.activity-submission-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.activity-submission-form label { display: block; margin-bottom: 18px; }
+.activity-submission-form label > span, .activity-submission-author > span { display: block; margin-bottom: 7px; color: #294735; font-size: 12px; font-weight: 800; }
+.activity-submission-form input, .activity-submission-form textarea { width: 100%; padding: 12px 14px; color: #173626; background: #fff; border: 1px solid #cbd5cd; border-radius: 7px; font: inherit; }
+.activity-submission-form textarea { min-height: 140px; resize: vertical; }
+.activity-submission-form input:focus, .activity-submission-form textarea:focus { outline: 2px solid #789a70; outline-offset: 1px; }
+.activity-submission-form small { display: block; margin-top: 6px; color: #718078; font-size: 10px; line-height: 1.5; }
+.activity-submission-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.activity-submission-media { margin: 26px -28px; padding: 26px 28px 8px; background: #edf0e5; border-block: 1px solid #d8dfd1; }
+.activity-submission-media h2 { margin: 0; font-size: 22px; }
+.activity-submission-media > p { margin: 8px 0 20px; color: #607065; font-size: 11px; line-height: 1.65; }
+.activity-submission-author { margin-bottom: 24px; padding: 15px; background: #f0f3ec; border-left: 3px solid #66805c; }
+.activity-submission-author strong { display: block; }
+.activity-submission-submit { min-height: 48px; padding: 0 22px; color: #fff; background: #193e2c; border: 0; border-radius: 7px; font: inherit; font-weight: 800; cursor: pointer; }
+.activity-submission-submit:hover { background: #2b5339; }
+.activity-submission-success { display: flex; justify-content: space-between; gap: 15px; margin-bottom: 18px; padding: 15px 18px; color: #173626; background: #dff0bd; border-left: 4px solid #66805c; }
+.activity-submission-history { margin-top: 38px; }
+.activity-submission-history ul { padding: 0; list-style: none; }
+.activity-submission-history li { display: grid; grid-template-columns: 1fr auto; gap: 7px 18px; padding: 18px 0; border-bottom: 1px solid #d8dfd1; }
+.activity-submission-history li div { display: flex; flex-direction: column; gap: 4px; }
+.activity-submission-history li div span, .activity-submission-history li p { color: #66766b; font-size: 11px; }
+.activity-submission-history li p { grid-column: 1 / -1; margin: 0; }
+.submission-state { align-self: start; padding: 6px 9px; background: #e4e9df; border-radius: 20px; font-size: 10px; font-weight: 800; }
+.state-approved { background: #dff0bd; }.state-rejected { color: #812e24; background: #f3ded8; }
+.activity-submission-login { min-height: 60vh; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+@media (max-width: 700px) { .activity-submission-heading, .activity-submission-grid { grid-template-columns: 1fr; gap: 8px; } .activity-submission-form { padding: 20px; } .activity-submission-media { margin-inline: -20px; padding-inline: 20px; } }
+.activity-moderation-list { display: grid; gap: 22px; margin-top: 26px; }
+.activity-moderation-list article { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; padding: 20px; background: #fffef9; border: 1px solid #d8dfd1; }
+.activity-moderation-banner { min-height: 180px; overflow: hidden; background: #294f3b; }
+.activity-moderation-banner img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.activity-moderation-list h2 { margin: 4px 0 10px; }
+.activity-moderation-list dl { display: grid; grid-template-columns: 90px 1fr; gap: 8px; font-size: 11px; }.activity-moderation-list dd { margin: 0; overflow-wrap: anywhere; }
+.activity-moderation-reason { display: block; margin-top: 18px; }.activity-moderation-reason span { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 800; }.activity-moderation-reason textarea { width: 100%; min-height: 85px; padding: 10px; font: inherit; }
+.activity-moderation-actions { display: flex; gap: 9px; margin-top: 10px; }.activity-moderation-actions button { min-height: 40px; padding: 0 15px; border: 0; border-radius: 6px; font-weight: 800; cursor: pointer; }.activity-moderation-actions button:first-child { color: #fff; background: #193e2c; }.activity-moderation-actions button:last-child { color: #7f3026; background: #f1dcd5; }.activity-moderation-actions button:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 700px) { .activity-moderation-list article { grid-template-columns: 1fr; } }
+.activity-catalogue-list { display: grid; gap: 18px; margin-top: 25px; }.activity-catalogue-list article { position: relative; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; padding: 20px; background: #fffef9; border: 1px solid #d8dfd1; }.activity-catalogue-list article.removal-open { z-index: 20; }.activity-catalogue-list article.removed { opacity: .72; background: #eceee9; }.activity-catalogue-list h2 { margin: 4px 0 8px; }.activity-catalogue-list .activity-moderation-banner { min-height: 150px; }.activity-danger-button { min-height: 40px; padding: 0 15px; color: #fff; background: #8b3028; border: 0; border-radius: 6px; font: inherit; font-weight: 800; cursor: pointer; }.activity-danger-button:hover { background: #a1392f; }.activity-danger-button:disabled { opacity: .48; cursor: not-allowed; }.activity-removal-record { padding: 12px; color: #71352f; background: #f2ded8; font-size: 11px; line-height: 1.6; }
+.activity-removal-dialog { position: absolute; z-index: 2; top: 0; right: 0; left: 0; min-height: 100%; display: grid; place-items: center; width: auto; margin: 0; padding: 14px; background: rgba(5,12,8,.76); }.activity-removal-dialog > div, .activity-removal-dialog > form { width: min(580px, 100%); padding: 24px; background: #fffef9; border: 1px solid #d8dfd1; box-shadow: 0 18px 55px rgba(0,0,0,.34); }.activity-removal-dialog h2 { margin: 6px 0 12px; }.activity-removal-dialog p { line-height: 1.7; }.activity-removal-dialog label { display: block; margin-top: 16px; }.activity-removal-dialog label > span { display: block; margin-bottom: 7px; font-size: 11px; font-weight: 800; }.activity-removal-dialog textarea, .activity-removal-dialog input { width: 100%; padding: 11px; border: 1px solid #a9b5ac; font: inherit; }.activity-removal-dialog textarea { min-height: 100px; resize: vertical; }.activity-removal-dialog form > div, .activity-removal-dialog > div > div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }.activity-removal-dialog form > div > button:first-child, .activity-removal-dialog > div > div > button:first-child { min-height: 40px; padding: 0 15px; background: #e5e9e2; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }
+.activity-removed-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }.activity-removed-actions .retry { font-size: 11px; font-weight: 900; letter-spacing: .55px; }.activity-purge-button { min-height: 40px; padding: 0 15px; color: #fff; background: #5d1512; border: 1px solid #b9473e; border-radius: 6px; font: inherit; font-size: 11px; font-weight: 900; letter-spacing: .55px; cursor: pointer; }.activity-purge-button:hover { background: #771c17; }.activity-purge-button:disabled { opacity: .46; cursor: not-allowed; }.activity-removal-dialog.permanent { background: rgba(35,3,2,.86); }.activity-removal-dialog.permanent > div, .activity-removal-dialog.permanent > form { border: 2px solid #8b3028; }
+@media (max-width: 700px) { .activity-catalogue-list article { grid-template-columns: 1fr; } }

@@ -9,6 +9,8 @@ using SteamIRL.Api.Data;
 using SteamIRL.Api.Features.Locations;
 using SteamIRL.Api.Features.Moderation;
 using SteamIRL.Api.Features.Sessions;
+using SteamIRL.Api.Features.ActivitySubmissions;
+using SteamIRL.Api.Features.Activities;
 using Xunit;
 
 namespace SteamIRL.Api.IntegrationTests;
@@ -57,6 +59,73 @@ public sealed class ModerationTests(ModerationFixture fixture) : IClassFixture<M
         await Body<ReportResponse>(await Send(author, "/api/content-reports", new ReportRequest(reason, "Приватные сведения для проверки", locationId, sessionId)), HttpStatusCode.Created);
     private static async Task<SessionResponse> Game(HttpClient owner, Guid locationId, Guid? activity = null) => await Body<SessionResponse>(await Send(owner, "/api/sessions",
         new CreateSessionRequest(locationId, activity ?? Volley, SessionKind.Planned, SkillLevel.Beginner, 2, EquipmentStatus.NotSpecified, DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow.AddHours(2))), HttpStatusCode.Created);
+
+    [Fact]
+    public async Task Activity_submission_stays_private_until_a_moderator_approves_it()
+    {
+        var (author, _) = await Player(); var (moderator, _) = await Player(moderator: true);
+        using var disposeAuthor = author; using var disposeModerator = moderator;
+        var suffix = new string(Guid.NewGuid().ToString("N").Where(char.IsLetter).Take(10).ToArray());
+        var slug = $"synthetic-sport-{suffix}";
+        var request = new ActivitySubmissionRequest("Synthetic QA Sport", slug, "Synthetic test", "A clearly labelled synthetic activity used only by the integration test.",
+            "https://example.test/banner.jpg", "https://example.test/video", ["https://example.test/photo.jpg"]);
+        var pending = await Body<ActivitySubmissionResponse>(await Send(author, "/api/activity-submissions", request), HttpStatusCode.Created);
+        Assert.Equal(SubmissionState.Pending, pending.State);
+        Assert.DoesNotContain((await author.GetFromJsonAsync<ActivityResponse[]>("/api/activities", MutationResult.JsonOptions))!, item => item.Slug == slug);
+
+        var queue = (await moderator.GetFromJsonAsync<ActivitySubmissionResponse[]>($"/api/moderation/activity-submissions?state=Pending", MutationResult.JsonOptions))!;
+        Assert.Contains(queue, item => item.Id == pending.Id);
+        var approved = await Body<ActivitySubmissionResponse>(await Send(moderator, $"/api/moderation/activity-submissions/{pending.Id}/decision",
+            new ActivitySubmissionDecisionRequest(ModerationAction.Approve, "Synthetic activity checked by the integration test.")));
+        Assert.Equal(SubmissionState.Approved, approved.State);
+        var published = Assert.Single((await author.GetFromJsonAsync<ActivityResponse[]>("/api/activities", MutationResult.JsonOptions))!, item => item.Slug == slug && item.CreatorName == "Проверка модерации");
+        (await Send(author, $"/api/me/library/{published.Id}", new { })).EnsureSuccessStatusCode();
+        var placeProposal = await Submit(author, new SubmissionRequest($"Synthetic activity place {suffix}", "Вильнюс, synthetic activity test", 54.71m, 25.31m,
+            [published.Id], "Synthetic place used to verify permanent activity deletion.", Evidence: "Synthetic deletion relationship check."));
+        var place = await Body<SubmissionResponse>(await Decide(moderator, placeProposal.Id));
+        var relatedGame = await Game(author, place.LocationId, published.Id);
+        var relatedReport = await Report(author, sessionId: relatedGame.Id);
+        await Body<ReportResponse>(await Decide(moderator, relatedReport.Id, ModerationAction.Resolve, report: true));
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(author, $"/api/moderation/activities/{published.Id}/remove", new ActivityRemovalRequest("Synthetic removal reason for integration test."))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(moderator, $"/api/moderation/activities/{published.Id}/remove", new ActivityRemovalRequest("short"))).StatusCode);
+        (await Send(moderator, $"/api/moderation/activities/{published.Id}/remove", new ActivityRemovalRequest("Synthetic removal reason for integration test."))).EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await author.GetFromJsonAsync<ActivityResponse[]>("/api/activities", MutationResult.JsonOptions))!, item => item.Id == published.Id);
+        var catalogue = (await moderator.GetFromJsonAsync<ModeratedActivityResponse[]>("/api/moderation/activities", MutationResult.JsonOptions))!;
+        Assert.Contains(catalogue, item => item.Id == published.Id && item.IsRemoved && item.RemovalReason.Contains("Synthetic"));
+        (await Send(moderator, $"/api/moderation/activities/{published.Id}/restore", new { })).EnsureSuccessStatusCode();
+        Assert.Contains((await author.GetFromJsonAsync<ActivityResponse[]>("/api/activities", MutationResult.JsonOptions))!, item => item.Id == published.Id);
+        (await Send(moderator, $"/api/moderation/activities/{published.Id}/remove", new ActivityRemovalRequest("Synthetic second removal before permanent deletion."))).EnsureSuccessStatusCode();
+        var purge = new ActivityPermanentDeletionRequest("Synthetic permanent deletion reason for integration test.");
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(author, $"/api/moderation/activities/{published.Id}/purge", purge)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(moderator, $"/api/moderation/activities/{published.Id}/purge", new ActivityPermanentDeletionRequest("short"))).StatusCode);
+        (await Send(moderator, $"/api/moderation/activities/{published.Id}/purge", purge)).EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await moderator.GetFromJsonAsync<ModeratedActivityResponse[]>("/api/moderation/activities", MutationResult.JsonOptions))!, item => item.Id == published.Id);
+        await using var scope = Factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Activities.AnyAsync(item => item.Id == published.Id));
+        Assert.False(await db.UserLibraryActivities.AnyAsync(item => item.ActivityId == published.Id));
+        Assert.False(await db.Sessions.AnyAsync(item => item.Id == relatedGame.Id));
+        Assert.False(await db.SubmissionActivities.AnyAsync(item => item.ActivityId == published.Id));
+        var preservedReport = await db.ContentReports.SingleAsync(item => item.Id == relatedReport.Id);
+        Assert.Null(preservedReport.SessionId); Assert.Equal(place.LocationId, preservedReport.LocationId); Assert.Equal(ReportState.Resolved, preservedReport.State);
+        Assert.True(await db.ModerationDecisions.AnyAsync(item => item.ReportId == relatedReport.Id));
+    }
+
+    [Fact]
+    public async Task Moderator_can_remove_location_directly_while_preserving_record_and_audit()
+    {
+        using var author = (await Player()).Client; using var mod = (await Player(true)).Client; using var guest = Browser();
+        var place = await Approve(author, mod);
+        var game = await Game(author, place.LocationId);
+        var removal = await Body<DirectLocationRemovalResponse>(await Send(mod, $"/api/moderation/locations/{place.LocationId}/remove",
+            new DirectRemovalRequest("Synthetic direct removal checked by integration test.")));
+        Assert.Equal(ApprovalStatus.Removed, removal.Status);
+        Assert.Equal(1, removal.AffectedSessions);
+        Assert.Equal(HttpStatusCode.NotFound, (await guest.GetAsync($"/api/locations/{place.LocationId}")).StatusCode);
+        await using var scope = Factory.Services.CreateAsyncScope(); var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(ApprovalStatus.Removed, (await db.Locations.SingleAsync(item => item.Id == place.LocationId)).ApprovalStatus);
+        Assert.NotNull((await db.Sessions.SingleAsync(item => item.Id == game.Id)).CancelledAt);
+        Assert.Contains(await db.ModerationDecisions.ToListAsync(), item => item.Action == ModerationAction.RemoveContent && item.Reason.Contains("Synthetic direct"));
+    }
 
     [Fact]
     public async Task Pending_place_is_private_and_cannot_host_games()

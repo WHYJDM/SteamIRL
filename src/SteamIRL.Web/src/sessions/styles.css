@@ -2,6 +2,25 @@
 .sessions-page > .eyebrow, .session-detail-page > .eyebrow, .game-form-page > .eyebrow { margin-top: 30px; }
 .sessions-page h1, .session-detail-page h1, .game-form-page h1 { font-size: clamp(28px, 4vw, 44px); letter-spacing: -1.3px; overflow-wrap: anywhere; }
 .game-form-page { max-width: 640px; margin: auto; }
+.session-location-picker { max-width: 1120px; }
+.session-location-picker-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr); gap: 24px; align-items: start; margin-top: 28px; }
+.session-location-picker-layout h2 { margin: 0 0 14px; font-size: 19px; letter-spacing: -.4px; }
+.session-location-map, .session-location-list-column { min-width: 0; }
+.session-location-list { display: grid; gap: 12px; margin-top: 25px; }
+.session-location-list-column .session-location-list { margin-top: 0; }
+.session-location-list > a { display: grid; gap: 8px; padding: 20px; background: #fffef9; border: 1px solid #d8dfd1; border-radius: 11px; transition: border-color .15s, transform .15s; }
+.session-location-list > a:hover { border-color: #718d68; transform: translateY(-2px); }
+.session-location-list strong { font-size: 16px; }
+.session-location-list span { color: #536358; font-size: 13px; }
+.session-location-list small { color: #315e46; font-size: 11px; font-weight: 800; }
+.map-location-choice { min-height: 84px; display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 12px; padding: 14px 16px; background: #fffef9; border: 1px solid #cdd9c8; border-radius: 10px; box-shadow: 0 8px 24px rgba(25,62,44,.06); }
+.map-location-choice > div { min-width: 0; display: grid; gap: 4px; }
+.map-location-choice span { color: #647765; font-size: 9px; font-weight: 850; letter-spacing: 1.2px; text-transform: uppercase; }
+.map-location-choice strong { overflow-wrap: anywhere; }
+.map-location-choice small { color: #536358; font-size: 11px; }
+.map-location-choice > a { flex: 0 0 auto; min-height: 42px; display: inline-flex; align-items: center; gap: 15px; padding: 0 14px; color: #fff; background: #193e2c; border-radius: 7px; font-size: 12px; font-weight: 800; }
+.map-location-choice > a:hover { color: #fff; background: #2b5339; }
+.map-location-prompt { margin: 12px 0 0; padding: 13px 15px; color: #536358; background: #edf0e5; border-radius: 8px; font-size: 12px; line-height: 1.6; }
 .game-form-page form { background: #fffef9; border: 1px solid #d8dfd1; border-radius: 12px; padding: 26px; }
 .required-legend { color: #536358; font-size: 12px; margin: 0 0 22px; }
 .required-legend span, .form-field label span { color: #853122; }
@@ -23,6 +42,7 @@
 .game-card p { font-size: 13px; line-height: 1.8; color: #536358; }
 .game-badges { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 11px; }
 .game-status { display: inline-block; padding: 7px 11px; border-radius: 20px; font-size: 11px; background: #e3eed8; color: #23442d; }
+.quick-needed { padding: 7px 11px; color: #193e2c; background: #d5f37c; border-radius: 20px; font-weight: 850; }
 .status-Full { background: #f3e8ce; color: #674713; }
 .status-Cancelled, .status-Expired { background: #e9e9e3; color: #4b5149; }
 .game-card .game-relationship { color: #23442d; font-weight: 700; }
@@ -43,5 +63,31 @@
 .location-games { margin-top: 45px; border-top: 1px solid #d8dfd1; padding-top: 28px; }
 .location-games-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; }
 .location-games h2 { font-size: 25px; }
-@media(max-width:900px) { .session-detail-layout { grid-template-columns: minmax(0,1fr); } .account-nav { flex-wrap: wrap; justify-content: flex-end; } }
-@media(max-width:600px) { .game-grid, .game-filters, .game-time-fields { grid-template-columns: minmax(0,1fr); } .game-form-page form, .game-information, .game-actions { padding: 20px 16px; } .sessions-page, .session-detail-page, .game-form-page { padding: 30px 0 40px; } .header-right .account-nav { max-width: 145px; gap: 5px 10px; } .account-nav .account-link { padding: 6px 9px; } }
+.quick-play-page { padding: 32px 0 68px; }
+.play-activity-page { width: min(100%, 980px); min-height: 62vh; margin: 0 auto; padding: 44px 0 76px; }
+.play-activity-page h1 { max-width: 900px; margin: 12px 0 14px; font-size: clamp(38px, 5vw, 64px); line-height: 1; letter-spacing: -2.4px; }
+.play-activity-intro { max-width: 700px; margin: 0; color: #536358; font-size: 15px; line-height: 1.75; }
+.play-activity-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 38px; }
+.play-action-card { min-height: 190px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; padding: 28px; border: 1px solid rgba(25, 62, 44, .16); border-radius: 18px; color: #193e2c; background: #edf2e7; box-shadow: 0 18px 45px rgba(19, 48, 34, .11); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.play-action-card:hover { color: #193e2c; border-color: rgba(25, 62, 44, .42); box-shadow: 0 24px 58px rgba(19, 48, 34, .17); transform: translateY(-4px); }
+.play-action-card.create { color: #fff; border-color: #193e2c; background: #193e2c; }
+.play-action-card.create:hover { color: #fff; border-color: #356548; background: #244e38; }
+.play-action-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; font-size: 25px; background: rgba(255, 255, 255, .72); }
+.play-action-card.create .play-action-icon { color: #193e2c; }
+.play-action-card strong, .play-action-card small { display: block; }
+.play-action-card strong { margin-bottom: 10px; font-size: 24px; line-height: 1.1; }
+.play-action-card small { opacity: .76; font-size: 13px; line-height: 1.55; }
+@media (max-width: 760px) { .play-activity-actions { grid-template-columns: 1fr; } .play-action-card { min-height: 150px; } }
+.quick-play-page h1 { max-width: 900px; margin-bottom: 15px; font-size: clamp(34px, 4vw, 52px); letter-spacing: -1.8px; }
+.quick-play-intro { max-width: 720px; margin: 0; color: #536358; font-size: 14px; line-height: 1.8; }
+.quick-play-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 24px 0 36px; }
+.quick-play-actions a { min-height: 44px; display: inline-flex; align-items: center; gap: 18px; padding: 0 16px; border-radius: 8px; font-size: 12px; font-weight: 800; }
+.quick-play-actions a:first-child { color: #fff; background: #193e2c; }
+.quick-play-actions a:first-child:hover { color: #fff; background: #2b5339; }
+.quick-play-actions a:last-child { color: #193e2c; background: #e6eddc; }
+.quick-game-grid { margin-top: 8px; }
+.quick-empty { max-width: 760px; }
+.quick-empty h2 { margin: 0 0 10px; font-size: 20px; }
+.quick-empty p { margin: 0; }
+@media(max-width:900px) { .session-detail-layout, .session-location-picker-layout { grid-template-columns: minmax(0,1fr); } .account-nav { flex-wrap: wrap; justify-content: flex-end; } }
+@media(max-width:600px) { .game-grid, .game-filters, .game-time-fields { grid-template-columns: minmax(0,1fr); } .map-location-choice { align-items: stretch; flex-direction: column; } .map-location-choice > a { justify-content: center; } .game-form-page form, .game-information, .game-actions { padding: 20px 16px; } .sessions-page, .session-detail-page, .game-form-page { padding: 30px 0 40px; } .header-right .account-nav { max-width: 145px; gap: 5px 10px; } .account-nav .account-link { padding: 6px 9px; } }

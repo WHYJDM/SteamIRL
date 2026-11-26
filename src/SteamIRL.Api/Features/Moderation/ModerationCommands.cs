@@ -87,6 +87,34 @@ public sealed class ModerationCommands(AppDbContext db, ModerationReads reads, S
         return MutationResult.Value((await reads.Report(id, ct))!);
     }
 
+    public async Task<MutationResult> RemoveLocation(Guid moderatorId, Guid id, DirectRemovalRequest request, CancellationToken ct)
+    {
+        if (!await ModeratorAccess.HasRole(db, moderatorId, ct)) return Forbidden();
+        var reason = request.Reason?.Trim() ?? "";
+        if (reason.Length is < 10 or > 1000) return Invalid();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var location = await LocationLocks.Update(db, id, ct);
+        if (location is null) return Missing();
+        if (location.ApprovalStatus == ApprovalStatus.Removed) return Closed();
+        if (location.ApprovalStatus != ApprovalStatus.Approved)
+            return MutationResult.Error(409, "location_not_published", "Снять с карты можно только опубликованную площадку.");
+        var before = await ReportSnapshot(location, null, ct);
+        var now = await clock.Now(ct);
+        var report = new ContentReport { Id = Guid.NewGuid(), AuthorId = moderatorId, LocationId = id, Reason = ReportReason.Other,
+            Details = "Прямое снятие площадки модератором из карточки.", State = ReportState.Resolved, SubmittedAt = now };
+        db.ContentReports.Add(report);
+        var affected = await CancelSessions(id, null, null, "Площадка снята с публикации модератором.", ct);
+        location.ApprovalStatus = ApprovalStatus.Removed; location.Revision++; location.UpdatedAt = now;
+        await db.SaveChangesAsync(ct);
+        var after = await ReportSnapshot(location, null, ct);
+        db.ModerationDecisions.Add(new ModerationDecision { Id = Guid.NewGuid(), ModeratorId = moderatorId, ReportId = report.Id,
+            Action = ModerationAction.RemoveContent, Reason = reason, DecidedAt = now, AffectedSessions = affected,
+            BeforeJson = before, AfterJson = after });
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return MutationResult.Value(new DirectLocationRemovalResponse(id, location.ApprovalStatus, affected, now));
+    }
+
     private async Task<int> CancelSessions(Guid locationId, Guid[]? activityIds, Guid? sessionId, string reason, CancellationToken ct)
     {
         // Location update lock excludes ALL game commands for this place. Lock

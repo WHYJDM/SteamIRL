@@ -48,7 +48,7 @@ public static class SessionEndpoints
         if ((query.From.HasValue && !ExplicitOffsetDateTimeConverter.HasOffset(context.Request.Query["from"].ToString()))
             || (query.To.HasValue && !ExplicitOffsetDateTimeConverter.HasOffset(context.Request.Query["to"].ToString())))
             return Results.Problem(statusCode: 400, title: "Для времени нужен ISO-формат с Z или явным смещением UTC.");
-        if (query.ActivityId.HasValue && !await db.Activities.AnyAsync(activity => activity.Id == query.ActivityId, ct)) return Results.NotFound();
+        if (query.ActivityId.HasValue && !await db.Activities.AnyAsync(activity => activity.Id == query.ActivityId && !activity.IsRemoved, ct)) return Results.NotFound();
         if (query.LocationId.HasValue && !await db.Locations.AnyAsync(location => location.Id == query.LocationId && location.ApprovalStatus == ApprovalStatus.Approved, ct)) return Results.NotFound();
         var now = await queries.Now(ct);
         var sessions = db.Sessions.AsNoTracking().Where(session => session.CancelledAt == null && session.EndsAt > now && session.PlaceActivity.Location.ApprovalStatus == ApprovalStatus.Approved && session.PlaceActivity.IsEnabled);

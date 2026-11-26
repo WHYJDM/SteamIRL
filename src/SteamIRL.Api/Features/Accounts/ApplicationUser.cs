@@ -14,4 +14,7 @@ public sealed class PublicProfile
 {
     public Guid UserId { get; set; }
     public required string DisplayName { get; set; }
+    public string AvatarUrl { get; set; } = "";
+    public string BackgroundUrl { get; set; } = "";
+    public string ThemeColor { get; set; } = "#d5f37c";
 }

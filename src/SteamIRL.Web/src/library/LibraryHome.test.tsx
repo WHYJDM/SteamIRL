@@ -12,8 +12,8 @@ vi.mock('../accounts/AuthContext', () => ({
 describe('LibraryHome', () => {
   it('shows only account library activities and selects a game without leaving the library', async () => {
     vi.mocked(getMyLibrary).mockResolvedValue([
-      { id: 'activity-1', slug: 'volleyball', name: 'Волейбол', description: 'Командная игра', addedAt: '2026-11-24T12:00:00Z' },
-      { id: 'activity-2', slug: 'basketball', name: 'Баскетбол', description: 'Командная игра', addedAt: '2026-11-24T12:00:00Z' },
+      { id: 'activity-1', slug: 'volleyball', name: 'Волейбол', description: 'Командная игра', bannerUrl: 'https://example.test/volleyball-banner.jpg', addedAt: '2026-11-24T12:00:00Z' },
+      { id: 'activity-2', slug: 'basketball', name: 'Баскетбол', description: 'Командная игра', bannerUrl: 'https://example.test/basketball-banner.jpg', addedAt: '2026-11-24T12:00:00Z' },
     ])
     render(<LibraryHome />)
 
@@ -21,12 +21,14 @@ describe('LibraryHome', () => {
     const basketball = screen.getByRole('button', { name: /Баскетбол/ })
     expect(volleyball).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('heading', { level: 1, name: 'Волейбол' })).toBeVisible()
-    expect(screen.getByRole('link', { name: /ИГРАТЬ/ })).toHaveAttribute('href', '#/activities/volleyball')
+    expect(document.querySelector('.game-hero-image')).toHaveStyle({ backgroundImage: 'url("https://example.test/volleyball-banner.jpg")' })
+    expect(screen.getByRole('link', { name: /ИГРАТЬ/ })).toHaveAttribute('href', '#/play/volleyball')
 
     await userEvent.click(basketball)
     expect(basketball).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('heading', { level: 1, name: 'Баскетбол' })).toBeVisible()
-    expect(screen.getByRole('link', { name: /ИГРАТЬ/ })).toHaveAttribute('href', '#/activities/basketball')
+    expect(document.querySelector('.game-hero-image')).toHaveStyle({ backgroundImage: 'url("https://example.test/basketball-banner.jpg")' })
+    expect(screen.getByRole('link', { name: /ИГРАТЬ/ })).toHaveAttribute('href', '#/play/basketball')
     expect(screen.queryByText('Футбол')).not.toBeInTheDocument()
     expect(screen.getByText(/В БИБЛИОТЕКЕ — 2/)).toBeVisible()
   })

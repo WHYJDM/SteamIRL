@@ -230,15 +230,63 @@ namespace SteamIRL.Api.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("SteamIRL.Api.Features.Accounts.ProfileComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ProfileUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("profile_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("ProfileUserId", "CreatedAt", "Id");
+
+                    b.ToTable("profile_comments", (string)null);
+                });
+
             modelBuilder.Entity("SteamIRL.Api.Features.Accounts.PublicProfile", b =>
                 {
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AvatarUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("BackgroundUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<string>("ThemeColor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
 
                     b.HasKey("UserId");
 
@@ -251,11 +299,31 @@ namespace SteamIRL.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("BannerUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("banner_url");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("category");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creator_id");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsRemoved")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_removed");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -263,13 +331,42 @@ namespace SteamIRL.Api.Data.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("name");
 
+                    b.Property<string>("PhotoUrlsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("photo_urls_json");
+
+                    b.Property<string>("RemovalReason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("removal_reason");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<Guid?>("RemovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_by_id");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("slug");
 
+                    b.Property<string>("VideoUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("video_url");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatorId");
+
+                    b.HasIndex("RemovedById");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -283,30 +380,161 @@ namespace SteamIRL.Api.Data.Migrations
                         new
                         {
                             Id = new Guid("11111111-1111-4111-8111-111111111111"),
+                            BannerUrl = "",
+                            Category = "",
                             Description = "Найди площадку и компанию для игры в волейбол.",
+                            IsRemoved = false,
                             Name = "Волейбол",
-                            Slug = "volleyball"
+                            PhotoUrlsJson = "[]",
+                            RemovalReason = "",
+                            Slug = "volleyball",
+                            VideoUrl = ""
                         },
                         new
                         {
                             Id = new Guid("22222222-2222-4222-8222-222222222222"),
+                            BannerUrl = "",
+                            Category = "",
                             Description = "Собери команду для игры на открытой площадке.",
+                            IsRemoved = false,
                             Name = "Баскетбол",
-                            Slug = "basketball"
+                            PhotoUrlsJson = "[]",
+                            RemovalReason = "",
+                            Slug = "basketball",
+                            VideoUrl = ""
                         },
                         new
                         {
                             Id = new Guid("33333333-3333-4333-8333-333333333333"),
+                            BannerUrl = "",
+                            Category = "",
                             Description = "Планируй игру и находи недостающих игроков.",
+                            IsRemoved = false,
                             Name = "Футбол",
-                            Slug = "football"
+                            PhotoUrlsJson = "[]",
+                            RemovalReason = "",
+                            Slug = "football",
+                            VideoUrl = ""
                         },
                         new
                         {
                             Id = new Guid("44444444-4444-4444-8444-444444444444"),
+                            BannerUrl = "",
+                            Category = "",
                             Description = "Найди место для партии и партнёра по игре.",
+                            IsRemoved = false,
                             Name = "Настольный теннис",
-                            Slug = "table-tennis"
+                            PhotoUrlsJson = "[]",
+                            RemovalReason = "",
+                            Slug = "table-tennis",
+                            VideoUrl = ""
+                        });
+                });
+
+            modelBuilder.Entity("SteamIRL.Api.Features.ActivitySubmissions.ActivitySubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BannerUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("PhotoUrlsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("VideoUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId", "Slug")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 'Pending'");
+
+                    b.HasIndex("AuthorId", "SubmittedAt");
+
+                    b.HasIndex("State", "SubmittedAt");
+
+                    b.ToTable("activity_submissions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activity_submission_state", "\"State\" IN ('Pending','Approved','Rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("SteamIRL.Api.Features.ActivitySubmissions.ActivitySubmissionDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ModeratorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModeratorId");
+
+                    b.HasIndex("SubmissionId")
+                        .IsUnique();
+
+                    b.ToTable("activity_submission_decisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activity_submission_decision_action", "\"Action\" IN ('Approve','Reject')");
+
+                            t.HasCheckConstraint("ck_activity_submission_decision_reason", "length(trim(\"Reason\")) >= 10");
                         });
                 });
 
@@ -901,6 +1129,62 @@ namespace SteamIRL.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SteamIRL.Api.Features.Storefront.StoreEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("image_url");
+
+                    b.Property<string>("Kicker")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("kicker");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.ToTable("store_events", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Description = "Позже здесь появятся даты, тематические активности и быстрый переход к играм события.",
+                            ImageUrl = "",
+                            Kicker = "Ближайшее событие",
+                            Title = "Тут будет ближайшее большое событие — например, Олимпийские игры",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 26, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -952,6 +1236,25 @@ namespace SteamIRL.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SteamIRL.Api.Features.Accounts.ProfileComment", b =>
+                {
+                    b.HasOne("SteamIRL.Api.Features.Accounts.ApplicationUser", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SteamIRL.Api.Features.Accounts.PublicProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Profile");
+                });
+
             modelBuilder.Entity("SteamIRL.Api.Features.Accounts.PublicProfile", b =>
                 {
                     b.HasOne("SteamIRL.Api.Features.Accounts.ApplicationUser", null)
@@ -959,6 +1262,53 @@ namespace SteamIRL.Api.Data.Migrations
                         .HasForeignKey("SteamIRL.Api.Features.Accounts.PublicProfile", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SteamIRL.Api.Features.Activities.Activity", b =>
+                {
+                    b.HasOne("SteamIRL.Api.Features.Accounts.ApplicationUser", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SteamIRL.Api.Features.Accounts.ApplicationUser", "RemovedBy")
+                        .WithMany()
+                        .HasForeignKey("RemovedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("RemovedBy");
+                });
+
+            modelBuilder.Entity("SteamIRL.Api.Features.ActivitySubmissions.ActivitySubmission", b =>
+                {
+                    b.HasOne("SteamIRL.Api.Features.Accounts.ApplicationUser", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("SteamIRL.Api.Features.ActivitySubmissions.ActivitySubmissionDecision", b =>
+                {
+                    b.HasOne("SteamIRL.Api.Features.Accounts.ApplicationUser", "Moderator")
+                        .WithMany()
+                        .HasForeignKey("ModeratorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SteamIRL.Api.Features.ActivitySubmissions.ActivitySubmission", "Submission")
+                        .WithOne("Decision")
+                        .HasForeignKey("SteamIRL.Api.Features.ActivitySubmissions.ActivitySubmissionDecision", "SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Moderator");
+
+                    b.Navigation("Submission");
                 });
 
             modelBuilder.Entity("SteamIRL.Api.Features.Library.UserLibraryActivity", b =>
@@ -1132,12 +1482,27 @@ namespace SteamIRL.Api.Data.Migrations
                     b.Navigation("Session");
                 });
 
+            modelBuilder.Entity("SteamIRL.Api.Features.Storefront.StoreEvent", b =>
+                {
+                    b.HasOne("SteamIRL.Api.Features.Accounts.ApplicationUser", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("UpdatedBy");
+                });
+
             modelBuilder.Entity("SteamIRL.Api.Features.Accounts.ApplicationUser", b =>
                 {
                     b.Navigation("Library");
 
                     b.Navigation("Profile")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SteamIRL.Api.Features.ActivitySubmissions.ActivitySubmission", b =>
+                {
+                    b.Navigation("Decision");
                 });
 
             modelBuilder.Entity("SteamIRL.Api.Features.Locations.Location", b =>

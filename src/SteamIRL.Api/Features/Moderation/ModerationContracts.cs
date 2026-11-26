@@ -11,6 +11,8 @@ public sealed record SubmissionRequest(string? Name, string? Address, decimal? L
 public sealed record ReportRequest(ReportReason Reason, string? Details = null, Guid? LocationId = null, Guid? SessionId = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DecisionRequest(ModerationAction Action, string? Reason);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DirectRemovalRequest(string? Reason);
 public sealed record ModerationPageQuery(int Page = 1, int PageSize = 20);
 public sealed record SubmissionQueueQuery(SubmissionState State = SubmissionState.Pending, int Page = 1, int PageSize = 20);
 public sealed record ReportQueueQuery(ReportState State = ReportState.Open, int Page = 1, int PageSize = 20);
@@ -25,3 +27,4 @@ public sealed record ReportResponse(Guid Id, Guid? LocationId, Guid? SessionId, 
     ReportReason Reason, string Details, ReportState State, DateTimeOffset SubmittedAt, DecisionResponse[] Decisions);
 public sealed record NearbyLocation(Guid Id, string Name, string Address);
 public sealed record SubmissionDetail(SubmissionResponse Submission, NearbyLocation[] NearbyLocations);
+public sealed record DirectLocationRemovalResponse(Guid Id, ApprovalStatus Status, int AffectedSessions, DateTimeOffset RemovedAt);

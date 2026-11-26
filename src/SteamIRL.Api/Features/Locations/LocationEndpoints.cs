@@ -26,11 +26,11 @@ public static class LocationEndpoints
         if (bounds == BoundsValidation.Incomplete) errors["bounds"] = ["Передай все четыре границы области."];
         if (bounds == BoundsValidation.Invalid) errors["bounds"] = ["Некорректные границы области."];
         if (errors.Count > 0) return Results.ValidationProblem(errors);
-        if (query.ActivityId.HasValue && !await db.Activities.AnyAsync(activity => activity.Id == query.ActivityId.Value, ct))
+        if (query.ActivityId.HasValue && !await db.Activities.AnyAsync(activity => activity.Id == query.ActivityId.Value && !activity.IsRemoved, ct))
             return Results.NotFound();
 
         var locations = db.Locations.AsNoTracking().Where(location => location.ApprovalStatus == ApprovalStatus.Approved);
-        if (query.ActivityId.HasValue) locations = locations.Where(location => location.Activities.Any(link => link.ActivityId == query.ActivityId.Value && link.IsEnabled));
+        if (query.ActivityId.HasValue) locations = locations.Where(location => location.Activities.Any(link => link.ActivityId == query.ActivityId.Value && link.IsEnabled && !link.Activity.IsRemoved));
         if (query.MinLat.HasValue) locations = locations.Where(location => location.Latitude >= query.MinLat && location.Latitude <= query.MaxLat
             && location.Longitude >= query.MinLon && location.Longitude <= query.MaxLon);
         var page = await Project(locations.OrderBy(location => location.Name).ThenBy(location => location.Id)
@@ -41,7 +41,7 @@ public static class LocationEndpoints
     private static IQueryable<LocationResponse> Project(IQueryable<Location> query) => query.Select(location => new LocationResponse(
         location.Id, location.Name, location.Description, location.Address, location.Latitude, location.Longitude, location.UpdatedAt,
         location.SourceUrl, location.SourceCheckedAt, location.CoordinateNote, location.AccessNotes,
-        location.Activities.Where(link => link.IsEnabled).OrderBy(link => link.Activity.Slug)
+        location.Activities.Where(link => link.IsEnabled && !link.Activity.IsRemoved).OrderBy(link => link.Activity.Slug)
             .Select(link => new LocationActivityResponse(link.ActivityId, link.Activity.Slug, link.Activity.Name)).ToArray(), location.Revision));
 }
 

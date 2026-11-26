@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
+const apiTarget = process.env.STEAMIRL_DEV_API_TARGET ?? 'http://localhost:5080'
+
 export default defineConfig({
   plugins: [react()],
   test: {
@@ -13,8 +15,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': 'http://localhost:5080',
-      '/health': 'http://localhost:5080',
+      '/api': apiTarget,
+      '/health': apiTarget,
     },
   },
 })

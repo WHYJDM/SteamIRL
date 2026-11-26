@@ -6,6 +6,9 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using SteamIRL.Api.Data;
+using SteamIRL.Api.Features.Activities;
+using SteamIRL.Api.Features.ActivitySubmissions;
+using SteamIRL.Api.Features.Storefront;
 using SteamIRL.Api.Features.Moderation;
 using SteamIRL.Api.Features.Sessions;
 using Xunit;
@@ -22,10 +25,10 @@ public sealed class DatabaseAccessTests(DatabaseAccessFixture fixture) : IClassF
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var data = JsonDocument.Parse(await response.Content.ReadAsStringAsync()); return (client, data.RootElement.GetProperty("id").GetGuid());
     }
-    private static async Task<HttpResponseMessage> Send(HttpClient client, string path, object body)
+    private static async Task<HttpResponseMessage> Send(HttpClient client, string path, object body, HttpMethod? method = null)
     {
         using var token = JsonDocument.Parse(await client.GetStringAsync("/api/auth/csrf"));
-        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body, options: MutationResult.JsonOptions) };
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path) { Content = JsonContent.Create(body, options: MutationResult.JsonOptions) };
         request.Headers.Add("X-CSRF-TOKEN", token.RootElement.GetProperty("token").GetString()); request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
         return await client.SendAsync(request);
     }
@@ -95,6 +98,16 @@ public sealed class DatabaseAccessTests(DatabaseAccessFixture fixture) : IClassF
         Assert.Equal(HttpStatusCode.OK, (await Send(participant, $"/api/sessions/{game.Id}/join", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(participant, $"/api/sessions/{game.Id}/leave", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(client, $"/api/sessions/{game.Id}/cancel", new { })).StatusCode);
+        var suffix = new string(Guid.NewGuid().ToString("N").Where(char.IsLetter).Take(10).ToArray());
+        var slug = $"runtime-purge-{suffix}";
+        using var activityProposal = await Send(client, "/api/activity-submissions", new ActivitySubmissionRequest("[QA] Runtime purge", slug, "QA", "Synthetic activity for restricted-role deletion verification.", "https://example.invalid/banner.jpg", "", []));
+        var activitySubmission = (await activityProposal.Content.ReadFromJsonAsync<ActivitySubmissionResponse>(MutationResult.JsonOptions))!;
+        using var activityDecision = await Send(client, $"/api/moderation/activity-submissions/{activitySubmission.Id}/decision", new ActivitySubmissionDecisionRequest(ModerationAction.Approve, "Restricted runtime role approval check."));
+        Assert.Equal(HttpStatusCode.OK, activityDecision.StatusCode);
+        var activity = Assert.Single((await client.GetFromJsonAsync<ActivityResponse[]>("/api/activities", MutationResult.JsonOptions))!, item => item.Slug == slug);
+        Assert.Equal(HttpStatusCode.OK, (await Send(client, $"/api/moderation/activities/{activity.Id}/remove", new ActivityRemovalRequest("Restricted runtime role soft removal check."))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(client, $"/api/moderation/activities/{activity.Id}/purge", new ActivityPermanentDeletionRequest("Restricted runtime role permanent deletion check."))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(client, "/api/moderation/store/event", new StoreEventImageUpdateRequest("https://example.invalid/event.jpg"), HttpMethod.Patch)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
     }
     [Theory]

@@ -28,7 +28,7 @@ public sealed class SubmissionCommands(AppDbContext db, ModerationReads reads, S
         });
         var requestedActivities = request.ActivityIds!;
         var activities = requestedActivities.Distinct().Order().ToArray();
-        if (activities.Length != requestedActivities.Length || await db.Activities.CountAsync(activity => activities.Contains(activity.Id), ct) != activities.Length)
+        if (activities.Length != requestedActivities.Length || await db.Activities.CountAsync(activity => activities.Contains(activity.Id) && !activity.IsRemoved, ct) != activities.Length)
             return Error("Проверь выбранные активности: повторы и неизвестные значения недопустимы.");
         var kind = request.LocationId.HasValue ? SubmissionKind.Correction : SubmissionKind.New;
         Location? location = null; var originalJson = "null";

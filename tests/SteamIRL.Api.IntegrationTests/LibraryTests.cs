@@ -48,5 +48,29 @@ public sealed class LibraryTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(new[] { "basketball", "volleyball" }, library.Select(item => item.Slug).Order().ToArray());
     }
 
-    private sealed record LibraryItem(Guid Id, string Slug, string Name, string Description, DateTimeOffset AddedAt);
+    [Fact]
+    public async Task Authenticated_account_can_add_an_activity_to_library_idempotently()
+    {
+        using var browser = factory.CreateClient();
+        using var registered = await Send(browser, "/api/auth/register", HttpMethod.Post, new
+        {
+            email = $"library-add-{Guid.NewGuid():N}@example.test",
+            password = TestCredentials.Password,
+            displayName = "Library Add Player"
+        });
+        Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
+
+        const string basketball = "22222222-2222-4222-8222-222222222222";
+        using var added = await Send(browser, $"/api/me/library/{basketball}", HttpMethod.Post);
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        using var repeated = await Send(browser, $"/api/me/library/{basketball}", HttpMethod.Post);
+        Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+
+        var library = (await browser.GetFromJsonAsync<LibraryItem[]>("/api/me/library"))!;
+        var item = Assert.Single(library);
+        Assert.Equal("basketball", item.Slug);
+        Assert.NotNull(item.BannerUrl);
+    }
+
+    private sealed record LibraryItem(Guid Id, string Slug, string Name, string Description, string BannerUrl, DateTimeOffset AddedAt);
 }

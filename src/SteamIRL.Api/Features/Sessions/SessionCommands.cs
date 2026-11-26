@@ -11,7 +11,7 @@ public sealed class SessionCommands(AppDbContext db, SessionQueries queries)
         if (!SessionRules.HasValidFields(request.Kind, request.SkillLevel, request.EquipmentStatus, request.Capacity))
             return MutationResult.Error(400, "session_fields", "Проверь тип игры, уровень, инвентарь и количество игроков от 1 до 30.");
         await LocationLocks.Share(db, request.LocationId, ct);
-        var place = await db.LocationActivities.AsNoTracking().Where(link => link.LocationId == request.LocationId && link.ActivityId == request.ActivityId && link.IsEnabled)
+        var place = await db.LocationActivities.AsNoTracking().Where(link => link.LocationId == request.LocationId && link.ActivityId == request.ActivityId && link.IsEnabled && !link.Activity.IsRemoved)
             .Select(link => new { link.Location.ApprovalStatus, link.Activity.Slug }).SingleOrDefaultAsync(ct);
         if (place is null || place.ApprovalStatus != ApprovalStatus.Approved)
             return MutationResult.Error(400, "location_activity", "Выбери одобренную площадку и поддерживаемую ею активность.");
@@ -112,7 +112,7 @@ public sealed class SessionCommands(AppDbContext db, SessionQueries queries)
     }
     private Task<int> Count(Guid id, CancellationToken ct) => db.Participations.CountAsync(p => p.SessionId == id && p.LeftAt == null, ct);
     private Task<bool> Approved(GameSession session, CancellationToken ct) => db.LocationActivities.AnyAsync(link => link.LocationId == session.LocationId
-        && link.ActivityId == session.ActivityId && link.IsEnabled && link.Location.ApprovalStatus == ApprovalStatus.Approved, ct);
+        && link.ActivityId == session.ActivityId && link.IsEnabled && !link.Activity.IsRemoved && link.Location.ApprovalStatus == ApprovalStatus.Approved, ct);
     private async Task<MutationResult> Result(Guid id, Guid userId, DateTimeOffset now, CancellationToken ct) => MutationResult.Success((await queries.Get(id, userId, now, ct))!);
     private static MutationResult Missing() => MutationResult.Error(404, "session_missing", "Игра не найдена.");
     private static MutationResult Closed() => MutationResult.Error(409, "session_closed", "Игра отменена или её время уже истекло.");

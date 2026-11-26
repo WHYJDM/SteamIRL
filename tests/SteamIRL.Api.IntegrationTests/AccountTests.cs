@@ -42,7 +42,7 @@ public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
         using var guest = Browser();
         using var publicResponse = await guest.GetAsync($"/api/profiles/{me.Id}");
         using var profile = JsonDocument.Parse(await publicResponse.Content.ReadAsStringAsync());
-        Assert.Equal(new[] { "displayName", "id" }, profile.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(new[] { "avatarUrl", "backgroundUrl", "displayName", "id", "themeColor" }, profile.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray());
         Assert.Equal("Игрок", profile.RootElement.GetProperty("displayName").GetString());
         await using var scope = factory.Services.CreateAsyncScope();
         var user = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.SingleAsync(user => user.Id == me.Id);
@@ -141,10 +141,53 @@ public sealed class AccountTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await guest.PatchAsJsonAsync("/api/me/profile", new { displayName = "Attack" })).StatusCode);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, (await Send(other, $"/api/profiles/{me.Id}", HttpMethod.Patch, new { displayName = "Attack" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(other, "/api/me/profile", HttpMethod.Patch, new { userId = me.Id, displayName = "Attack" })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await Send(owner, "/api/me/profile", HttpMethod.Patch, new { displayName = "  Новое имя  " })).StatusCode);
+        var appearanceUpdate = await Send(owner, "/api/me/profile", HttpMethod.Patch, new
+        {
+            displayName = "  Новое имя  ",
+            avatarUrl = "https://example.test/avatar.jpg",
+            backgroundUrl = "https://example.test/background.jpg",
+            themeColor = "#4FA3FF"
+        });
+        Assert.Equal(HttpStatusCode.OK, appearanceUpdate.StatusCode);
+        var privateProfile = await appearanceUpdate.Content.ReadFromJsonAsync<MeResponse>();
+        Assert.Equal("https://example.test/avatar.jpg", privateProfile!.AvatarUrl);
+        Assert.Equal("https://example.test/background.jpg", privateProfile.BackgroundUrl);
+        Assert.Equal("#4fa3ff", privateProfile.ThemeColor);
         var profile = await guest.GetFromJsonAsync<PublicProfileResponse>($"/api/profiles/{me.Id}");
         Assert.Equal("Новое имя", profile!.DisplayName);
+        Assert.Equal(privateProfile.AvatarUrl, profile.AvatarUrl);
+        Assert.Equal(privateProfile.BackgroundUrl, profile.BackgroundUrl);
+        Assert.Equal(privateProfile.ThemeColor, profile.ThemeColor);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(owner, "/api/me/profile", HttpMethod.Patch,
+            new { displayName = "Новое имя", avatarUrl = "http://example.test/avatar.jpg", backgroundUrl = "", themeColor = "#4fa3ff" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(owner, "/api/me/profile", HttpMethod.Patch, new { displayName = " " })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Profile_comments_are_public_but_writes_require_authentication_csrf_and_ownership()
+    {
+        using var owner = Browser(); using var author = Browser(); using var guest = Browser();
+        var ownerMe = (await (await Register(owner, Email(), "Владелец")).Content.ReadFromJsonAsync<MeResponse>())!;
+        var authorMe = (await (await Register(author, Email(), "Автор")).Content.ReadFromJsonAsync<MeResponse>())!;
+        var path = $"/api/profiles/{ownerMe.Id}/comments";
+
+        Assert.Empty((await guest.GetFromJsonAsync<List<ProfileCommentResponse>>(path))!);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.PostAsJsonAsync(path, new { body = "Привет!" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await author.PostAsJsonAsync(path, new { body = "Привет!" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(author, path, HttpMethod.Post, new { body = " " })).StatusCode);
+
+        var createdResponse = await Send(author, path, HttpMethod.Post, new { body = "  Отличный профиль!  " });
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = (await createdResponse.Content.ReadFromJsonAsync<ProfileCommentResponse>())!;
+        Assert.Equal(authorMe.Id, created.AuthorId);
+        Assert.Equal("Автор", created.AuthorName);
+        Assert.Equal("Отличный профиль!", created.Body);
+
+        var publicComments = (await guest.GetFromJsonAsync<List<ProfileCommentResponse>>(path))!;
+        Assert.Single(publicComments);
+        Assert.Equal(created.Id, publicComments[0].Id);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(owner, $"{path}/{created.Id}", HttpMethod.Delete)).StatusCode);
+        Assert.Empty((await guest.GetFromJsonAsync<List<ProfileCommentResponse>>(path))!);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
-export interface Account { id: string; email: string; displayName: string; isModerator: boolean }
-export interface PublicProfile { id: string; displayName: string }
+export interface Account { id: string; email: string; displayName: string; avatarUrl?: string; backgroundUrl?: string; themeColor?: string; isModerator: boolean }
+export interface PublicProfile { id: string; displayName: string; avatarUrl?: string; backgroundUrl?: string; themeColor?: string }
+export interface ProfileComment { id: string; authorId: string; authorName: string; authorAvatarUrl: string; body: string; createdAt: string }
 
 export class ApiError extends Error {
   constructor(message: string, public fields: Record<string, string[]> = {}, public status = 0) { super(message) }
@@ -35,5 +36,8 @@ export const getSession = (signal?: AbortSignal) => request<{ user: Account | nu
 export const register = (data: { email: string; password: string; displayName: string }) => mutate<Account>('/api/auth/register', 'POST', data)
 export const login = (data: { email: string; password: string }) => mutate<Account>('/api/auth/login', 'POST', data)
 export const logout = () => mutate<void>('/api/auth/logout', 'POST')
-export const updateProfile = (displayName: string) => mutate<Account>('/api/me/profile', 'PATCH', { displayName })
+export const updateProfile = (data: { displayName: string; avatarUrl: string; backgroundUrl: string; themeColor: string }) => mutate<Account>('/api/me/profile', 'PATCH', data)
 export const getPublicProfile = (id: string, signal: AbortSignal) => request<PublicProfile>(`/api/profiles/${encodeURIComponent(id)}`, { signal })
+export const getProfileComments = (profileId: string, signal?: AbortSignal) => request<ProfileComment[]>(`/api/profiles/${encodeURIComponent(profileId)}/comments`, { signal })
+export const createProfileComment = (profileId: string, body: string) => mutate<ProfileComment>(`/api/profiles/${encodeURIComponent(profileId)}/comments`, 'POST', { body })
+export const deleteProfileComment = (profileId: string, commentId: string) => mutate<void>(`/api/profiles/${encodeURIComponent(profileId)}/comments/${encodeURIComponent(commentId)}`, 'DELETE')

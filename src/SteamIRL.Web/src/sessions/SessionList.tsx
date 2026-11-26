@@ -8,16 +8,32 @@ import { sessionTime, vilniusToIso } from './time'
 import './styles.css'
 
 interface ActivityOption { id: string; name: string; slug: string }
-export function SessionCard({ game, history = false }: { game: GameSession; history?: boolean }) {
+export function SessionCard({ game, history = false, quick = false }: { game: GameSession; history?: boolean; quick?: boolean }) {
   const now = useServerNow(game.serverNow)
   const status = game.status === 'Cancelled' ? 'Cancelled' : Date.parse(game.endsAt) <= now ? 'Expired' : game.status
   return <article className="game-card">
-    <div className="game-badges"><span className={`game-status status-${status}`}>{statuses[status]}</span><span>{game.kind === 'Immediate' ? 'Играем сейчас' : 'Запланировано'}</span></div>
+    <div className="game-badges"><span className={`game-status status-${status}`}>{statuses[status]}</span><span>{game.kind === 'Immediate' ? 'Играем сейчас' : 'Запланировано'}</span>{quick && <span className="quick-needed">+{game.remainingPlaces} {game.remainingPlaces === 1 ? 'игрок' : 'игрока'}</span>}</div>
     <h3><a href={`#/sessions/${game.id}`}>{game.activityName} · {game.locationName}</a></h3>
     <p>{sessionTime(game.startsAt)} — {sessionTime(game.endsAt)}</p><p>{levels[game.skillLevel]} · Свободно {game.remainingPlaces} из {game.capacity} дополнительных мест</p>
     {game.isOrganiser ? <p className="game-relationship">Ты организатор</p> : game.isParticipating ? <p className="game-relationship">{status === 'Cancelled' || status === 'Expired' ? 'Твоя запись сохранена в истории' : 'Ты записан на игру'}</p> : history ? <p className="game-relationship">Ты вышел из игры</p> : null}
     <a className="source-link" href={`#/sessions/${game.id}`}>Открыть игру ↗</a>
   </article>
+}
+
+export function QuickPlayPage({ activity }: { activity: ActivityOption }) {
+  const queryString = new URLSearchParams({ activityId: activity.id, joinableOnly: 'true', page: '1', pageSize: '100' }).toString()
+  const loader = useCallback((signal: AbortSignal) => getGames(queryString, signal), [queryString])
+  const { data, loading, error, refresh } = usePolling(`quick/${activity.id}`, loader)
+  const games = data?.items.filter(game => game.kind === 'Immediate' && game.isJoinable && game.remainingPlaces > 0) ?? []
+  return <section className="quick-play-page" aria-labelledby="quick-play-title">
+    <h1 id="quick-play-title">Быстрая игра · {activity.name}</h1>
+    <p className="quick-play-intro">Игры, которые уже собираются прямо сейчас и которым нужны дополнительные участники.</p>
+    <div className="quick-play-actions"><a href={`#/sessions/new?activity=${encodeURIComponent(activity.slug)}&activityId=${encodeURIComponent(activity.id)}`}>Создать свою игру <span aria-hidden="true">↗</span></a><a href={`#/activities/${activity.slug}`}>Площадки</a></div>
+    {error && <div className="notice error" role="alert"><p>{error}</p><button className="retry" onClick={refresh}>Повторить загрузку игр</button></div>}
+    {loading && <p role="status">Ищем быстрые игры…</p>}
+    {!loading && !error && games.length === 0 && <div className="notice quick-empty"><h2>Сейчас никто не ищет игроков</h2><p>Создай свою быструю игру — она появится здесь для других участников.</p></div>}
+    {!loading && games.length > 0 && <div className="game-grid quick-game-grid">{games.map(game => <SessionCard key={game.id} game={game} quick />)}</div>}
+  </section>
 }
 
 export function GamesList({ activities = [], locationId, defaultActivityId, mine = false }: {

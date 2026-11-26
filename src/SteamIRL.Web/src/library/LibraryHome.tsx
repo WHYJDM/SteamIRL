@@ -4,6 +4,7 @@ import { getMyLibrary } from './api'
 import type { LibraryActivity } from './api'
 import basketballHero from './assets/basketball-hero.png'
 import volleyballHero from './assets/volleyball-hero.png'
+import { SteamHeader } from '../navigation/SteamHeader'
 import './styles.css'
 
 type LibraryState =
@@ -15,11 +16,11 @@ const icons: Record<string, string> = { volleyball: '◒', basketball: '◉', fo
 const heroImages: Record<string, string> = { volleyball: volleyballHero, basketball: basketballHero }
 
 function GamePanel({ game }: { game: LibraryActivity }) {
-  const hero = heroImages[game.slug] ?? volleyballHero
+  const hero = game.bannerUrl || heroImages[game.slug] || volleyballHero
   const futureActions = ['Сообщество', 'Обсуждения', 'Руководства', 'Мастерская', 'Поддержка']
   return <article className="library-game-page" aria-labelledby="selected-game-title">
     <section className="game-hero">
-      <img src={hero} alt="" />
+      <div className="game-hero-image" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(hero)})` }} />
       <div className="game-hero-shade" />
       <div className="game-hero-copy">
         <span className="game-owned-label">В твоей библиотеке</span>
@@ -29,7 +30,7 @@ function GamePanel({ game }: { game: LibraryActivity }) {
     </section>
 
     <section className="game-command-bar" aria-label={`Действия для ${game.name}`}>
-      <a className="game-play-button" href={`#/activities/${game.slug}`}><span aria-hidden="true">▶</span> ИГРАТЬ</a>
+      <a className="game-play-button" href={`#/play/${game.slug}`}><span aria-hidden="true">▶</span> ИГРАТЬ</a>
       <dl className="game-library-stats">
         <div><dt>ПОСЛЕДНИЙ ЗАПУСК</dt><dd>Ещё не запускали</dd></div>
         <div><dt>ВЫ ИГРАЛИ</dt><dd>Статистика позже</dd></div>
@@ -50,13 +51,6 @@ function GamePanel({ game }: { game: LibraryActivity }) {
     </nav>
 
     <div className="game-library-content">
-      <section className="game-next-step">
-        <p className="eyebrow">Следующая игра</p>
-        <h2>Найди площадку и команду</h2>
-        <p>Открой карту {game.name.toLocaleLowerCase('ru')}, выбери место и присоединись к игре или создай свою.</p>
-        <a href={`#/activities/${game.slug}`}>Выбрать площадку <span aria-hidden="true">↗</span></a>
-      </section>
-
       <aside className="game-friends-panel" aria-labelledby="friends-title">
         <div><p className="eyebrow">Социальная игра</p><h2 id="friends-title">Играющие друзья</h2></div>
         <div className="friends-placeholder"><span aria-hidden="true">☺</span><div><strong>Пока нет данных</strong><p>Друзья и их история игр появятся после реализации социального сценария.</p></div></div>
@@ -91,18 +85,7 @@ export function LibraryHome() {
 
   return <div className="steam-library">
     <a className="library-skip" href="#library-list">Перейти к списку игр</a>
-    <header className="steam-topbar">
-      <a className="steam-wordmark" href="#/" aria-label="SteamIRL — библиотека"><span aria-hidden="true">↗</span> SteamIRL</a>
-      <nav aria-label="Основная навигация">
-        <span className="future-nav" title="Магазин появится позже">МАГАЗИН</span>
-        <a className="active" href="#/">БИБЛИОТЕКА</a>
-        <a href="#/sessions">ИГРЫ</a>
-      </nav>
-      <div className="steam-account">{user
-        ? <a href="#/me">{user.displayName}</a>
-        : user === undefined ? <span role="status">Проверяем вход…</span>
-          : <><a href="#/login">ВОЙТИ</a><a href="#/register">СОЗДАТЬ АККАУНТ</a></>}</div>
-    </header>
+    <SteamHeader route="/" />
 
     <div className="library-workspace">
       <aside className="library-sidebar" aria-label="Библиотека игр">

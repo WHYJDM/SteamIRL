@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Activity } from '../api'
-import { getLocation, getLocations, locationDate } from './api'
+import { getLocation, getLocations, locationDate, removeLocation } from './api'
 import type { Bounds, SportLocation } from './api'
 import { LocationMap } from './LocationMap'
 import { GamesList } from '../sessions/SessionList'
+import { ActivityShowcase } from './ActivityShowcase'
+import { useAuth } from '../accounts/AuthContext'
 
 function DetailsContent({ location }: { location: SportLocation }) {
   return <>
@@ -16,6 +18,10 @@ function DetailsContent({ location }: { location: SportLocation }) {
 }
 
 export function LocationsExplorer({ activity }: { activity: Activity }) {
+  return <ActivityShowcase activity={activity} />
+}
+
+export function LegacyLocationsExplorer({ activity }: { activity: Activity }) {
   const [items, setItems] = useState<SportLocation[]>([])
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(false)
@@ -46,10 +52,8 @@ export function LocationsExplorer({ activity }: { activity: Activity }) {
     return () => controller.abort()
   }, [activity.id, bounds, mapAttempt])
 
-  return <section className="locations-page" aria-labelledby="locations-title">
-    <a className="back-link" href="#/">← Все активности</a><p className="eyebrow">Вильнюс · площадки для игры</p><h1 id="locations-title">{activity.name}</h1>
-    <p className="locations-intro">Выбирай место на карте или в списке. В карточке — адрес, доступные активности и источник сведений.</p>
-    <p><a href="#/locations/new">Предложить площадку ↗</a></p>
+  return <><ActivityShowcase activity={activity} /><section className="locations-page" aria-labelledby="locations-title">
+    <p className="eyebrow">Играй рядом</p><h2 id="locations-title">Площадки для игры</h2>
     <div className="locations-layout"><div className="location-list-block"><h2>Все площадки активности</h2>
       {error && <div className="notice error" role="alert"><p>{error}</p><button className="retry" onClick={() => setAttempt(value => value + 1)}>Повторить загрузку площадок</button></div>}
       {loading && <p role="status">Загружаем площадки…</p>}
@@ -65,15 +69,20 @@ export function LocationsExplorer({ activity }: { activity: Activity }) {
       {mapMore && <p className="map-help">В этой области больше 100 площадок. Увеличь масштаб, чтобы увидеть остальные.</p>}
       {selected && <article className="selected-location" aria-labelledby="selected-location-title"><h2 id="selected-location-title">{selected.name}</h2><DetailsContent location={selected} /><a className="primary-link" href={`#/locations/${selected.id}?activity=${activity.slug}`}>Открыть карточку ↗</a></article>}
     </div></div>
-  </section>
+  </section></>
 }
 
 export function LocationDetails({ route }: { route: string }) {
+  const { user } = useAuth()
   const [path, query] = route.split('?'); const id = path.slice('/locations/'.length)
   const activity = new URLSearchParams(query).get('activity')
   const [location, setLocation] = useState<SportLocation>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [removalOpen, setRemovalOpen] = useState(false)
+  const [removalReason, setRemovalReason] = useState('')
+  const [removalBusy, setRemovalBusy] = useState(false)
+  const [removedMessage, setRemovedMessage] = useState('')
   useEffect(() => {
     const controller = new AbortController(); setLocation(undefined); setError('')
     getLocation(id, controller.signal).then(setLocation).catch((failure: unknown) => {
@@ -82,10 +91,19 @@ export function LocationDetails({ route }: { route: string }) {
     return () => controller.abort()
   }, [id, attempt])
   const back = activity && /^[a-z-]+$/.test(activity) ? `#/activities/${activity}` : '#/'
+  async function removeFromMap() {
+    if (!location || removalBusy) return
+    setRemovalBusy(true); setError('')
+    try { const result = await removeLocation(location.id, removalReason); setLocation(undefined); setRemovalOpen(false); setRemovedMessage(`Площадка снята с карты. Отменено активных игр: ${result.affectedSessions}.`) }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Не удалось удалить площадку с карты.') }
+    finally { setRemovalBusy(false) }
+  }
   return <section className="location-detail-page"><a className="back-link" href={back}>← К площадкам</a>
-    {error ? <div className="notice error" role="alert"><h1>Площадка недоступна</h1><p>{error}</p><button className="retry" onClick={() => setAttempt(value => value + 1)}>Повторить загрузку карточки</button></div>
+    {removedMessage ? <div className="notice" role="status"><h1>Площадка удалена с карты</h1><p>{removedMessage}</p><a className="primary-link" href={back}>Вернуться</a></div>
+    : error ? <div className="notice error" role="alert"><h1>Площадка недоступна</h1><p>{error}</p><button className="retry" onClick={() => setAttempt(value => value + 1)}>Повторить загрузку карточки</button></div>
       : location ? <><p className="eyebrow">Спортивная площадка · Вильнюс</p><h1>{location.name}</h1><a className="primary-link location-primary-action" href={`#/sessions/new?location=${location.id}${activity ? `&activity=${encodeURIComponent(activity)}` : ''}`}>Создать игру на этой площадке</a><div className="location-detail-layout"><article><DetailsContent location={location} /></article><LocationMap key={location.id} locations={[location]} selected={location} /></div>
         <div className="review-links"><a href={`#/location-corrections/${location.id}`}>Предложить исправление</a><a href={`#/reports/new?location=${location.id}`}>Пожаловаться на площадку</a></div>
+        {user?.isModerator && <section className="moderator-location-removal"><button className="activity-danger-button" type="button" onClick={() => setRemovalOpen(value => !value)}>Удалить с карты</button>{removalOpen && <form onSubmit={event => { event.preventDefault(); removeFromMap() }}><p>Площадка исчезнет с карты, активные игры будут отменены, но запись и история модерации сохранятся.</p><label><span>Причина</span><textarea required minLength={10} maxLength={1000} value={removalReason} onChange={event => setRemovalReason(event.target.value)} /></label><div><button type="button" onClick={() => setRemovalOpen(false)}>Отмена</button><button className="activity-danger-button" disabled={removalBusy || removalReason.trim().length < 10}>{removalBusy ? 'Удаляем…' : 'Подтвердить снятие'}</button></div></form>}</section>}
         <section className="location-games" aria-labelledby="location-games-title"><div className="location-games-heading"><h2 id="location-games-title">Игры на этой площадке</h2></div>
           <GamesList key={location.id} locationId={location.id} activities={location.activities} defaultActivityId={location.activities.find(item => item.slug === activity)?.id} />
         </section></>
