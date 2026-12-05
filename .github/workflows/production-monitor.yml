@@ -1,0 +1,71 @@
+name: Production monitor
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: steamirl-production-monitor
+  cancel-in-progress: true
+
+env:
+  PRODUCTION_URL: https://web-production-2b534bee.up.railway.app
+  INCIDENT_TITLE: '[monitor] SteamIRL production is unavailable'
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check health, OpenAPI and public catalogue
+        id: smoke
+        continue-on-error: true
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --max-time 20 "$PRODUCTION_URL/health/ready"
+          curl --fail --silent --show-error --max-time 20 "$PRODUCTION_URL/openapi/v1.json" > openapi.json
+          node -e "const d=require('./openapi.json');if(!d.paths?.['/api/sessions'])process.exit(1)"
+          curl --fail --silent --show-error --max-time 20 "$PRODUCTION_URL/api/activities" > activities.json
+          node -e "const a=require('./activities.json');if(!Array.isArray(a)||a.length===0)process.exit(1)"
+      - name: Open an incident issue on failure
+        if: steps.smoke.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = process.env.INCIDENT_TITLE;
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open', per_page: 100
+            });
+            if (!issues.some(issue => !issue.pull_request && issue.title === title)) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body: `Automated production checks failed at ${new Date().toISOString()}.\n\nWorkflow: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+              });
+            }
+      - name: Close recovered incidents
+        if: steps.smoke.outcome == 'success'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = process.env.INCIDENT_TITLE;
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner, repo: context.repo.repo, state: 'open', per_page: 100
+            });
+            for (const issue of issues.filter(issue => !issue.pull_request && issue.title === title)) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: issue.number,
+                body: `Production recovered at ${new Date().toISOString()}.`
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: issue.number, state: 'closed'
+              });
+            }
+      - name: Fail the monitor run after alerting
+        if: steps.smoke.outcome == 'failure'
+        run: exit 1

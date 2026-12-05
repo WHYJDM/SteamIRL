@@ -15,13 +15,32 @@ using SteamIRL.Api.Infrastructure;
 using SteamIRL.Api.Features.Library;
 using SteamIRL.Api.Features.ActivitySubmissions;
 using SteamIRL.Api.Features.Storefront;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Prometheus;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
-builder.Logging.AddJsonConsole();
+builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
+builder.Services.Configure<LoggerFactoryOptions>(options => options.ActivityTrackingOptions =
+    ActivityTrackingOptions.TraceId | ActivityTrackingOptions.SpanId | ActivityTrackingOptions.ParentId);
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddOutputCache(options => options.AddPolicy("PublicCatalogue", policy => policy
+    .Expire(TimeSpan.FromSeconds(30))
+    .SetVaryByQuery("*")
+    .Tag("public-catalogue")));
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("SteamIRL.Api"))
+    .WithTracing(tracing =>
+    {
+        Npgsql.TracerProviderBuilderExtensions.AddNpgsql(tracing
+            .AddAspNetCoreInstrumentation(options => options.RecordException = true)
+            .AddHttpClientInstrumentation(options => options.RecordException = true));
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+            tracing.AddOtlpExporter();
+    });
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddScoped<SessionQueries>();
 builder.Services.AddScoped<SessionCommands>();
@@ -84,9 +103,11 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseHttpMetrics();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseOutputCache();
 
 // Explicit bootstrap command: the normal web process never changes the schema.
 if (args.Contains("--bootstrap-database", StringComparer.Ordinal))
@@ -128,6 +149,7 @@ if (!app.Configuration.GetValue<bool>("Testing:SkipDatabaseRoleCheck"))
 
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
+app.MapMetrics("/metrics");
 app.MapOpenApi();
 app.MapActivities();
 app.MapAccounts();

@@ -23,6 +23,7 @@
 **/pgdata/
 **/auth-keys/
 *.bundle
+*.log
 
 # Local project instructions and private academic source documents.
 /AGENTS.md

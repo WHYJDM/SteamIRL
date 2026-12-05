@@ -24,6 +24,32 @@ public sealed class CatalogueTests(ApiFactory factory) : IClassFixture<ApiFactor
     }
 
     [Fact]
+    public async Task Public_catalogue_is_served_from_the_bounded_output_cache()
+    {
+        using var client = factory.CreateClient();
+        using var first = await client.GetAsync("/api/activities");
+        first.EnsureSuccessStatusCode();
+        using var second = await client.GetAsync("/api/activities");
+        second.EnsureSuccessStatusCode();
+
+        Assert.NotNull(second.Headers.Age);
+        Assert.InRange(second.Headers.Age.Value, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task Prometheus_metrics_expose_http_and_process_measurements()
+    {
+        using var client = factory.CreateClient();
+        _ = await client.GetAsync("/health/live");
+        using var response = await client.GetAsync("/metrics");
+        response.EnsureSuccessStatusCode();
+        var metrics = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("http_requests_received_total", metrics);
+        Assert.Contains("process_", metrics);
+    }
+
+    [Fact]
     public async Task Database_rejects_duplicate_activity_slug()
     {
         await using var scope = factory.Services.CreateAsyncScope();

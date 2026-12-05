@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.OutputCaching;
 using SteamIRL.Api.Data;
 using SteamIRL.Api.Features.Accounts;
 using SteamIRL.Api.Features.Activities;
@@ -81,7 +82,8 @@ public static partial class ActivitySubmissionEndpoints
         return Results.Ok(items.Select(item => Map(item, item.Author.Profile.DisplayName)));
     }
 
-    private static async Task<IResult> Decide(Guid id, ActivitySubmissionDecisionRequest request, HttpContext context, AppDbContext db, SessionQueries clock, CancellationToken ct)
+    private static async Task<IResult> Decide(Guid id, ActivitySubmissionDecisionRequest request, HttpContext context, AppDbContext db,
+        SessionQueries clock, IOutputCacheStore cache, CancellationToken ct)
     {
         var reason = request.Reason?.Trim() ?? "";
         if (request.Action is not (ModerationAction.Approve or ModerationAction.Reject)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["action"] = ["Выбери одобрение или отклонение."] });
@@ -109,6 +111,7 @@ public static partial class ActivitySubmissionEndpoints
         });
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        if (request.Action == ModerationAction.Approve) await EvictCatalogue(cache, ct);
         var item = await Query(db).SingleAsync(value => value.Id == id, ct);
         return Results.Ok(Map(item, item.Author.Profile.DisplayName));
     }
@@ -122,7 +125,8 @@ public static partial class ActivitySubmissionEndpoints
         return Results.Ok(items);
     }
 
-    private static async Task<IResult> RemoveActivity(Guid id, ActivityRemovalRequest request, HttpContext context, AppDbContext db, SessionQueries clock, CancellationToken ct)
+    private static async Task<IResult> RemoveActivity(Guid id, ActivityRemovalRequest request, HttpContext context, AppDbContext db,
+        SessionQueries clock, IOutputCacheStore cache, CancellationToken ct)
     {
         var reason = request.Reason?.Trim() ?? "";
         if (reason.Length is < 10 or > 1000) return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["Причина должна содержать от 10 до 1000 символов."] });
@@ -137,10 +141,12 @@ public static partial class ActivitySubmissionEndpoints
                 .SetProperty(session => session.UpdatedAt, now)
                 .SetProperty(session => session.CancellationReason, "Активность снята с публикации модератором."), ct);
         await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
+        await EvictCatalogue(cache, ct);
         return Results.Ok(new { item.Id, item.Slug, item.IsRemoved, item.RemovedAt, item.RemovalReason });
     }
 
-    private static async Task<IResult> RestoreActivity(Guid id, HttpContext context, AppDbContext db, SessionQueries clock, CancellationToken ct)
+    private static async Task<IResult> RestoreActivity(Guid id, HttpContext context, AppDbContext db, SessionQueries clock,
+        IOutputCacheStore cache, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var item = await db.Activities.FromSqlInterpolated($"SELECT * FROM activities WHERE id={id} FOR UPDATE").SingleOrDefaultAsync(ct);
@@ -149,10 +155,12 @@ public static partial class ActivitySubmissionEndpoints
         _ = await clock.Now(ct);
         item.IsRemoved = false; item.RemovedAt = null; item.RemovedById = null; item.RemovalReason = "";
         await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
+        await EvictCatalogue(cache, ct);
         return Results.Ok(new { item.Id, item.Slug, item.IsRemoved });
     }
 
-    private static async Task<IResult> PurgeActivity(Guid id, ActivityPermanentDeletionRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> PurgeActivity(Guid id, ActivityPermanentDeletionRequest request, AppDbContext db,
+        IOutputCacheStore cache, CancellationToken ct)
     {
         var reason = request.Reason?.Trim() ?? "";
         var errors = new Dictionary<string, string[]>();
@@ -180,8 +188,12 @@ public static partial class ActivitySubmissionEndpoints
         var deleted = await db.Activities.Where(activity => activity.Id == id).ExecuteDeleteAsync(ct);
         if (deleted != 1) return Results.Conflict(new { title = "Активность уже была полностью удалена." });
         await transaction.CommitAsync(ct);
+        await EvictCatalogue(cache, ct);
         return Results.Ok(new { id, item.Slug, permanentlyDeleted = true, reason, sessions, participations, libraryEntries, submissionLinks, locationLinks, preservedReports });
     }
+
+    private static ValueTask EvictCatalogue(IOutputCacheStore cache, CancellationToken ct) =>
+        cache.EvictByTagAsync("public-catalogue", ct);
 
     private static IQueryable<ActivitySubmission> Query(AppDbContext db) => db.ActivitySubmissions.AsNoTracking()
         .Include(item => item.Author).ThenInclude(item => item.Profile)

@@ -2,8 +2,11 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+env:
+  PRODUCTION_URL: https://web-production-2b534bee.up.railway.app
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -15,19 +18,29 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: ${{ runner.os }}-nuget-
       - name: Start isolated test database with an ephemeral password
         shell: bash
         run: |
-          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          export POSTGRES_PASSWORD
           echo "::add-mask::$POSTGRES_PASSWORD"
           echo "STEAMIRL_TEST_DATABASE=Host=localhost;Port=5432;Database=steamirl_test;Username=steamirl;Password=$POSTGRES_PASSWORD" >> "$GITHUB_ENV"
           docker run -d --name steamirl-test-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD -e POSTGRES_USER=steamirl -e POSTGRES_DB=steamirl_test postgres:17-alpine
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker exec steamirl-test-postgres pg_isready -U steamirl -d steamirl_test; then exit 0; fi
             sleep 2
           done
           exit 1
       - run: dotnet restore SteamIRL.sln
+      - name: Verify Domain formatting
+        run: dotnet format SteamIRL.sln --verify-no-changes --no-restore --include src/SteamIRL.Domain tests/SteamIRL.Domain.UnitTests
+      - name: Audit NuGet dependencies
+        run: dotnet list SteamIRL.sln package --vulnerable --include-transitive
       - run: dotnet build SteamIRL.sln -c Release --no-restore
       - run: dotnet test SteamIRL.sln -c Release --no-build --no-restore --logger trx --results-directory TestResults
       - name: Enforce 70% domain line coverage
@@ -63,6 +76,8 @@ jobs:
           cache: npm
           cache-dependency-path: src/SteamIRL.Web/package-lock.json
       - run: npm ci
+      - name: Audit production npm dependencies
+        run: npm audit --omit=dev --audit-level=high
       - run: npm test
       - run: npm run build
       - run: node --test ../../tests/SteamIRL.Web.Tests/map-math.test.mjs ../../tests/SteamIRL.Web.Tests/session-time.test.mjs
@@ -94,6 +109,7 @@ jobs:
       - name: Check catalogue and access through the web proxy
         run: |
           curl --fail --retry 5 --retry-all-errors http://localhost:8088/health/ready
+          curl --fail http://localhost:8088/metrics | grep -q http_requests_received_total
           curl --fail http://localhost:8088/openapi/v1.json > openapi.json
           node -e "const d=require('./openapi.json');if(!d.paths?.['/api/sessions'])process.exit(1)"
           node -e "const d=require('./openapi.json');if(!d.paths?.['/api/me/library'])process.exit(1)"
@@ -124,3 +140,35 @@ jobs:
       - name: Stop test environment
         if: always()
         run: docker compose down --volumes
+  publish-images:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, containers]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: steamirl-api
+            dockerfile: src/SteamIRL.Api/Dockerfile
+          - image: steamirl-web
+            dockerfile: src/SteamIRL.Web/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ghcr.io/whyjdm/${{ matrix.image }}:${{ github.sha }}
+            ghcr.io/whyjdm/${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

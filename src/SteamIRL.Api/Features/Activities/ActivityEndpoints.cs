@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.OutputCaching;
 using SteamIRL.Api.Data;
 using SteamIRL.Domain.Moderation;
 
@@ -23,7 +24,8 @@ public static class ActivityEndpoints
                 activity.Description, activity.Category, activity.BannerUrl, activity.VideoUrl, JsonSerializer.Deserialize<string[]>(activity.PhotoUrlsJson) ?? [],
                 activity.CreatorId, activity.Creator?.Profile.DisplayName, publicationTimes.GetValueOrDefault(activity.Slug))));
         })
-            .WithName("GetActivities");
+            .WithName("GetActivities")
+            .CacheOutput("PublicCatalogue");
     }
 }
 

@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 
-test('catalogue leads to seeded sport locations', async ({ page }) => {
+test('catalogue opens the seeded volleyball activity', async ({ page }) => {
   await page.goto('/#/activities/volleyball')
   await expect(page).toHaveURL(/#\/activities\/volleyball$/)
-  await expect(page.getByRole('heading', { name: /Волейбол/ })).toBeVisible()
-  await expect(page.getByText(/Белого моста|Kaukysos/i).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Волейбол', exact: true })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Сведения об активности' })).toBeVisible()
 })
 
 test('library play button opens the play choices instead of the store page', async ({ page }) => {
