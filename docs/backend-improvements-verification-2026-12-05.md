@@ -8,8 +8,8 @@ This report covers the two gaps from the backend review: automated delivery thro
 
 - `.github/workflows/ci.yml` runs backend, frontend and production-like container checks before delivery.
 - The `publish-images` job builds API and web images and publishes immutable commit-SHA tags plus `latest` tags to GitHub Container Registry (GHCR).
-- The intended CD path connects Railway API and web services directly to `WHYJDM/SteamIRL`, branch `main`, with successful GitHub checks required before deployment.
-- The Railway OAuth connection currently lacks access to this GitHub repository. The repository owner must grant the Railway GitHub App access once before the services can be connected; no token is stored in this repository.
+- Railway API and web services are connected directly to `WHYJDM/SteamIRL`, branch `main`, with `source.checkSuites=true`. Railway therefore waits for successful GitHub checks before deploying a pushed commit.
+- Deployment does not require a repository token: the Railway GitHub integration performs automatic production delivery.
 - NuGet caching, .NET format verification for the business-logic boundary, .NET/NPM dependency audits and a manual `workflow_dispatch` trigger are included.
 
 Registry targets:
@@ -17,9 +17,9 @@ Registry targets:
 - `ghcr.io/whyjdm/steamirl-api:<commit-sha>`
 - `ghcr.io/whyjdm/steamirl-web:<commit-sha>`
 
-No Railway token is stored in GitHub or in this repository. After granting the Railway GitHub App repository access and connecting both services, retain the successful Actions URL, both GHCR package tags and the corresponding Railway deployments as external evidence.
+No Railway token is stored in GitHub or in this repository. The first registry-enabled [GitHub Actions run](https://github.com/WHYJDM/SteamIRL/actions/runs/47536234717) completed successfully. Railway then deployed commit `5143d6b15452675b59721284267d3cbd29c5eeda` successfully as API deployment `fb40309a-0f89-4ac8-bff2-866843ebbeb5` and web deployment `52d33cef-285f-4664-8e03-2127edf848c0`.
 
-Until the working-tree changes are committed and pushed, Railway GitHub App access is granted, and both the workflow and Railway deployments succeed, registry publication and automatic CD are not externally proven.
+The public health, OpenAPI, catalogue and Prometheus endpoints returned HTTP 200 after deployment. `/metrics` exposed both HTTP and process measurements, and the second catalogue request contained an `Age` header. These checks confirm the deployed observability and bounded cache implementation; they do not prove long-term availability targets.
 
 ### Monitoring, tracing, metrics and caching
 
