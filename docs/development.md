@@ -26,7 +26,7 @@
 
 Нужен запущенный Docker Engine с Linux-контейнерами и Docker Compose v2. Все команды выполняются из корня проекта.
 
-1. Выполнить `powershell -NoProfile -File scripts/New-LocalSecrets.ps1`: создаётся игнорируемый `.env` с четырьмя разными паролями. Существующий файл не перезаписывается. `.env.example` — только пустой шаблон.
+1. Выполнить `powershell -NoProfile -File scripts/New-LocalSecrets.ps1` в Windows или `sh scripts/new-local-secrets.sh` в Linux/macOS: создаётся игнорируемый `.env` с четырьмя разными паролями. Существующий файл не перезаписывается. `.env.example` — только пустой шаблон.
 2. Выполнить `docker compose up --build --wait --wait-timeout 180`.
 3. Открыть [http://localhost:8088](http://localhost:8088).
 
@@ -94,7 +94,7 @@ npm --prefix src/SteamIRL.Web run build
 
 Подключение должно иметь право создавать и удалять только тестовые базы. База из `Database=steamirl_test` может уже существовать или отсутствовать: она служит безопасным префиксом и источником административных параметров, а тестовые классы работают в собственных базах. Тесты намеренно завершаются ошибкой без `STEAMIRL_TEST_DATABASE`, чтобы отсутствие PostgreSQL не выглядело как успешная проверка интеграции.
 
-Проверяются каталог, миграции, ограничения, health endpoints, безопасный отказ базы, аккаунты/CSRF/приватность, игры и конкуренция, предложения и модерация, реальные права runtime/reader, маскирование, триггеры аудита и повторяемость demo-seed. Сейчас 111 интеграционных тестов и 7 frontend-тестов. Запуск frontend-тестов: `node --test tests/SteamIRL.Web.Tests/map-math.test.mjs tests/SteamIRL.Web.Tests/session-time.test.mjs`. Отчёты: [аккаунты](accounts-verification.md), [площадки](locations-verification.md), [игры](sessions-verification.md), [модерация](moderation-verification.md), [подготовка БД](database-assessment-verification.md).
+Проверяются каталог, миграции, ограничения, health endpoints, безопасный отказ базы, аккаунты/CSRF/приватность, игры и конкуренция, предложения и модерация, реальные права runtime/reader, маскирование, триггеры аудита и повторяемость demo-seed. Сейчас 120 интеграционных тестов и 7 frontend-тестов; 16 декабря 2026 года оба набора прошли 120/120 и 7/7. Запуск frontend-тестов: `node --test tests/SteamIRL.Web.Tests/map-math.test.mjs tests/SteamIRL.Web.Tests/session-time.test.mjs`. Отчёты: [аккаунты](accounts-verification.md), [площадки](locations-verification.md), [игры](sessions-verification.md), [модерация](moderation-verification.md), [подготовка БД](database-assessment-verification.md).
 
 Тестовой установочной учётной записи нужны CREATEDB/CREATEROLE или права администратора изолированного тестового кластера: тесты создают уникальные `steamirl_test_moderation_<uuid>` / `steamirl_test_access_<uuid>` и отдельные непривилегированные роли, затем удаляют только свои объекты. Это не учётная запись web-приложения. Тестовый host явно отключает стартовую проверку роли; права отдельно проверяются на реальных подключениях и HTTP-сценарии под runtime-ролью.
 
@@ -124,7 +124,7 @@ dotnet run --project src/SteamIRL.Api --no-launch-profile -- --revoke-moderator 
 
 ## Новые миграции
 
-При изменении модели использовать EF Core CLI 10.0.5 (если он не установлен: `dotnet tool install --global dotnet-ef --version 10.0.5`). Установить `ConnectionStrings__Database` как при локальном запуске, затем:
+При изменении модели использовать EF Core CLI 10.0.16 (если он не установлен: `dotnet tool install --global dotnet-ef --version 10.0.16`). Установить `ConnectionStrings__Database` как при локальном запуске, затем:
 
 ```powershell
 dotnet ef migrations add MigrationName --project src/SteamIRL.Api --output-dir Data/Migrations

@@ -1,5 +1,7 @@
 # SteamIRL
 
+> Backend update (5 December 2026): the working tree adds GHCR image publication, gated Railway CD, OpenTelemetry/Prometheus observability, bounded catalogue caching and scheduled production alerting. The existing Railway URL is already online; the new automated delivery chain becomes externally verifiable after commit/push and successful GitHub/Railway runs. See [the verification report](docs/backend-improvements-verification-2026-12-05.md).
+
 Дипломный проект: веб-приложение для поиска спортивных активностей и пользовательских спортивных локаций.
 
 Публичный репозиторий: [WHYJDM/SteamIRL](https://github.com/WHYJDM/SteamIRL). Развёрнутое приложение: [SteamIRL на Railway](https://web-production-2b534bee.up.railway.app). Workflow GitHub Actions настроен на сборку, тесты и проверку контейнерного запуска; текущий Railway deployment выполнен отдельно из локального рабочего каталога. Фактический результат последнего CI-запуска следует проверять во вкладке Actions.
@@ -8,7 +10,7 @@
 
 ## Запуск
 
-Клонировать репозиторий, сгенерировать локальные секреты (файл не попадёт в Git), затем при запущенном Docker Engine выполнить:
+Клонировать репозиторий, сгенерировать локальные секреты (файл не попадёт в Git), затем при запущенном Docker Engine выполнить. Windows PowerShell:
 
 ```powershell
 git clone https://github.com/WHYJDM/SteamIRL.git
@@ -16,6 +18,17 @@ Set-Location SteamIRL
 powershell -NoProfile -File scripts/New-LocalSecrets.ps1
 docker compose up --build --wait --wait-timeout 180
 ```
+
+Linux/macOS:
+
+```sh
+git clone https://github.com/WHYJDM/SteamIRL.git
+cd SteamIRL
+sh scripts/new-local-secrets.sh
+docker compose up --build --wait --wait-timeout 180
+```
+
+После однократного создания `.env` весь стенд, включая PostgreSQL, миграции, API и Web, запускается одной командой `docker compose up --build --wait --wait-timeout 180`. Пример не содержит паролей по умолчанию: оба скрипта создают отдельные криптографически случайные значения и не перезаписывают существующий `.env`.
 
 Интерфейс: [http://localhost:8088](http://localhost:8088).
 
@@ -49,6 +62,27 @@ Web-процесс использует отдельного ограничен�
 [Ручная приёмка Front-End и Back-End от 22 ноября](docs/manual-acceptance-2026-11-22.md): связный маршрут двух синтетических пользователей, визуальная проверка desktop/mobile, OpenAPI, Problem Details, роли БД, JSON-логи и production-конфигурация.
 
 [Проверка критериев Front-End и Back-End от 24 ноября](docs/assessment-verification-2026-11-24.md): результаты unit, integration, coverage, build и локального e2e. [Проверка production deployment от 25 ноября](docs/production-deployment-verification-2026-11-25.md): внешний URL, статусы сервисов и повторный внешний e2e.
+
+[Комплект для проверки CI/CD](docs/cicd-assessment.md): описание pipeline, схема, environments, artifacts, ссылки на успешный и неуспешный GitHub Actions runs, таблица соответствия критерию и шаблон отдельного письма эксперту.
+
+### Как использовать комплект CI/CD
+
+1. Открыть [cicd-assessment.md](docs/cicd-assessment.md) и проверить таблицу соответствия: пункты со статусом «частично» или «не выполнено» нельзя представлять эксперту как готовые.
+2. Перед отправкой письма убедиться во вкладке [GitHub Actions](https://github.com/WHYJDM/SteamIRL/actions), что указанные runs и их artifacts всё ещё доступны. В комплекте сохранены ссылки на успешный run №5 и неуспешный run №6.
+3. Закоммитить и отправить сам документ в `main`; только после этого публичная ссылка `https://github.com/WHYJDM/SteamIRL/blob/main/docs/cicd-assessment.md` начнёт работать.
+4. Скопировать из раздела «Готовый текст письма» тему и содержимое. Одно письмо отправляется только по критерию CI/CD; другие критерии оформляются отдельными письмами.
+5. Приложить ссылки на репозиторий, историю коммитов, workflow, успешный и неуспешный runs и этот документ. Настоящие secrets, `.env`, ключи и токены не прикладывать и не коммитить.
+6. Если pipeline или доказательства изменились, сначала обновить документ и ссылки, затем повторно проверить diff и выполнить `powershell -NoProfile -File scripts/Check-Repository.ps1`.
+
+### Как использовать комплект Containerization
+
+1. Открыть [containerization-assessment.md](docs/containerization-assessment.md) и проверить таблицу соответствия. Не выдавать пункты «частично» и «не выполнено» за закрытые требования высокой оценки.
+2. Повторить быстрый запуск из документа на чистом Compose project и проверить `docker compose ps`, `/health/ready` и OpenAPI.
+3. Перед письмом закоммитить и отправить документ в `main`, чтобы публичная ссылка на него заработала.
+4. Скопировать готовую тему и текст отдельного письма `Diplom [Containerization] Nikitsenkau Aliaksei`.
+5. Приложить ссылки на репозиторий, историю, оба Dockerfile, Compose-файлы и документ с таблицей. Репозиторий публичный, поэтому `id23cat` уже имеет read access.
+6. Не прикладывать и не коммитить `.env`, пароли, токены, Data Protection keys, PostgreSQL volumes или `.local`.
+7. После изменения Dockerfiles/Compose повторить метрики и обновить дату, размеры и время в документе; результаты нельзя переносить из старого image без проверки.
 
 [Игры и результаты проверки](docs/sessions-verification.md).
 

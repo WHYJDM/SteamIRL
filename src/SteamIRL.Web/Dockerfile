@@ -12,3 +12,5 @@ ENV API_HOST=api:8080 \
 COPY src/SteamIRL.Web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=12 \
+    CMD wget -q --spider http://127.0.0.1:8080/ || exit 1

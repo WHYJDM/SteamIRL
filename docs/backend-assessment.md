@@ -1,5 +1,7 @@
 # Back-End: архитектура и проверка критерия
 
+Рабочий конспект официальной учебной рубрики: [backend-criteria-reference.md](backend-criteria-reference.md). Перед изменением оценки соответствия сначала сверять актуальные критерии, затем приведённые ниже доказательства проекта.
+
 Этот документ фиксирует текущее проверяемое состояние Back-End. Он не означает, что все BA Must-истории, KPI или NFR завершены. Предметные границы и незавершённые истории перечислены в [ba-traceability.md](ba-traceability.md).
 
 ## Стек
@@ -80,6 +82,8 @@ CI выполняет ту же проверку и сохраняет `coverage
 ## Production deployment
 
 25 ноября 2026 года приложение развёрнуто на Railway и доступно по [публичному URL](https://web-production-2b534bee.up.railway.app). Web, API и PostgreSQL имеют успешные deployment; внешний health check, OpenAPI, CSRF cookie и 2/2 Playwright e2e повторно проверены. API runtime использует ограниченный PostgreSQL login `steamirl_app`, а bootstrap/migrations выполняются отдельно. Полные доказательства и ограничения trial/free среды приведены в [отчёте deployment](production-deployment-verification-2026-11-25.md). Backup/restore, SLA и длительное эксплуатационное наблюдение не объявляются выполненными.
+
+5 декабря в рабочем дереве добавлены GHCR publication и автоматический Railway deployment `main` после успешных GitHub checks, Prometheus `/metrics`, OpenTelemetry для ASP.NET Core/HTTP/Npgsql, trace/span correlation в JSON logs, 30-секундный cache публичного каталога с invalidation после модерации и scheduled health monitoring с GitHub issue alerts. Railway edge tracing включён и production повторно успешно развёрнут. Подробности приведены в [отчёте об улучшениях](backend-improvements-verification-2026-12-05.md). Новый автоматический CD нельзя считать внешне подтверждённым до commit/push и успешных GitHub/Railway runs.
 
 ## Статус требований
 

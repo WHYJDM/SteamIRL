@@ -16,5 +16,15 @@ if ($connection -notmatch "Username=$([regex]::Escape($prefix))_app(?:;|$)") {
     throw 'Production API must use the restricted PostgreSQL application login.'
 }
 if (-not $configuration.services.proxy.ports) { throw 'Production TLS proxy must publish ports.' }
+foreach ($serviceName in @('postgres', 'api', 'web', 'proxy')) {
+    $service = $configuration.services.$serviceName
+    if ($service.restart -ne 'unless-stopped') { throw "$serviceName must use restart: unless-stopped." }
+    if (-not $service.healthcheck) { throw "$serviceName must define a healthcheck." }
+    if (-not $service.cpus -or -not $service.mem_limit) { throw "$serviceName must define CPU and memory limits." }
+}
+foreach ($serviceName in @('bootstrap', 'migrate', 'grant-access')) {
+    $service = $configuration.services.$serviceName
+    if (-not $service.cpus -or -not $service.mem_limit) { throw "$serviceName must define CPU and memory limits." }
+}
 
 Write-Host 'Production Compose policy checks passed.'

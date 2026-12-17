@@ -4,6 +4,8 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    cpus: 0.50
+    mem_limit: 512m
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-steamirl}
       POSTGRES_USER: ${POSTGRES_USER:-steamirl_admin}
@@ -22,6 +24,8 @@ services:
     build:
       context: .
       dockerfile: src/SteamIRL.Api/Dockerfile
+    cpus: 0.75
+    mem_limit: 512m
     command: ["--bootstrap-database"]
     environment:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=${POSTGRES_DB:-steamirl};Username=${POSTGRES_USER:-steamirl_admin};Password=${POSTGRES_PASSWORD};Timeout=5;Command Timeout=10
@@ -37,6 +41,8 @@ services:
   migrate:
     image: steamirl-api:${IMAGE_TAG:-local}
     command: ["--migrate"]
+    cpus: 0.75
+    mem_limit: 512m
     environment:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=${POSTGRES_DB:-steamirl};Username=${DATABASE_ROLE_PREFIX:-steamirl}_migrator;Password=${MIGRATOR_PASSWORD};Timeout=5;Command Timeout=10
     depends_on:
@@ -47,6 +53,8 @@ services:
   grant-access:
     image: steamirl-api:${IMAGE_TAG:-local}
     command: ["--grant-database-access"]
+    cpus: 0.75
+    mem_limit: 512m
     environment:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=${POSTGRES_DB:-steamirl};Username=${DATABASE_ROLE_PREFIX:-steamirl}_migrator;Password=${MIGRATOR_PASSWORD};Timeout=5;Command Timeout=10
       DatabaseRoles__Prefix: ${DATABASE_ROLE_PREFIX:-steamirl}
@@ -61,14 +69,23 @@ services:
       context: .
       dockerfile: src/SteamIRL.Api/Dockerfile
     restart: unless-stopped
+    cpus: 0.75
+    mem_limit: 512m
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: 'true'
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=${POSTGRES_DB:-steamirl};Username=${DATABASE_ROLE_PREFIX:-steamirl}_app;Password=${APP_DATABASE_PASSWORD};Timeout=5;Command Timeout=10
       Authentication__AllowInsecureCookies: 'false'
       DataProtection__KeyPath: /app/keys
     volumes:
       - auth-keys:/app/keys
+    healthcheck:
+      test: ["CMD", "dotnet", "SteamIRL.Api.dll", "--health-check"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
     depends_on:
       grant-access:
         condition: service_completed_successfully
@@ -80,14 +97,24 @@ services:
       context: .
       dockerfile: src/SteamIRL.Web/Dockerfile
     restart: unless-stopped
+    cpus: 0.25
+    mem_limit: 128m
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
     networks: [app]
 
   proxy:
     image: caddy:2.10.2-alpine
     restart: unless-stopped
+    cpus: 0.25
+    mem_limit: 128m
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN to the public DNS name}
       ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL for certificate expiry notices}
@@ -101,7 +128,13 @@ services:
       - caddy-config:/config
     depends_on:
       web:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     networks: [app]
 
 networks:
