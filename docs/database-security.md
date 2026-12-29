@@ -1,45 +1,54 @@
-# Доступ к PostgreSQL и секреты
+# PostgreSQL access and secrets
 
-С 11 ноября 2026 года web-приложение запускается только под ограниченным пользователем. Суперпользователь нужен для первоначального создания ролей и передачи владения выделенной базой; его строка подключения не передаётся в сервис `api`.
+SteamIRL uses separate PostgreSQL logins for schema changes, HTTP requests and reporting. The installer uses an administrative connection for the initial bootstrap of a dedicated database. The API connects with the restricted application login.
 
-## Матрица доступа
+## Access matrix
 
-По умолчанию префикс ролей `steamirl`. Для другой базы в том же кластере задаётся другой `DatabaseRoles__Prefix` / `DATABASE_ROLE_PREFIX`, чтобы не менять пароли работающего приложения.
+The default role prefix is `steamirl`. Set `DatabaseRoles__Prefix` or `DATABASE_ROLE_PREFIX` to a distinct value for each database in the same cluster. PostgreSQL roles are shared across a cluster, so reusing a prefix can change another database's login passwords.
 
-| Роль | Назначение | Разрешено | Запрещено |
+| Login | Purpose | Allowed operations | Limits |
 | --- | --- | --- | --- |
-| Администратор установки | Первоначальный bootstrap выделенной БД | Создать роли, передать владение | Не используется HTTP-приложением |
-| steamirl_migrator | Владелец схемы и миграций; отдельные административные CLI-команды | DDL в своей БД, миграции, заполнение, назначение Moderator через CLI, выдача GRANT | SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, BYPASSRLS; роли не наследует |
-| steamirl_app | Все запросы HTTP-приложения | SELECT разрешённых таблиц; INSERT/UPDATE операционных записей; INSERT решений; DELETE только кеша идемпотентности | DDL, создание/наследование ролей, изменение AspNetRoles/AspNetUserRoles, UPDATE/DELETE аудита, DELETE истории, чтение reporting и журнала миграций |
-| steamirl_reader | Контролируемое чтение экспертом | USAGE reporting, SELECT трёх представлений | Чтение базовых таблиц public, паролей/токенов/жалоб/аудитных снимков; любые мутации |
+| Installation administrator | Bootstrap the dedicated database | Create roles, transfer ownership and set initial permissions | The HTTP service receives only the application credentials. |
+| `steamirl_migrator` | Own the database and schema | Apply migrations, seed data, grant permissions and run the CLI for moderator assignments | No superuser, database creation, role creation, replication, bypass of row security or inherited memberships. |
+| `steamirl_app` | Handle HTTP requests | Read the listed application tables, write operational data and insert moderation decisions | No DDL, role assignment, audit edits, reporting access or migration history access. |
+| `steamirl_reader` | Read reports for assessment | Use the `reporting` schema and select from three views | No base table access, credentials, private reports, audit snapshots or writes. |
 
-Владелец миграций не является пользователем приложения. Прямые запросы runtime-роли не обходят запрет самоназначения роли Moderator. Права пользователя на чужие строки внутри разрешённых runtime-таблиц дополнительно ограничивает API; здесь не заявляется реализация row-level security.
+The three project roles use `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`, `NOBYPASSRLS` and `NOINHERIT`. The [grant implementation](../src/SteamIRL.Api/Data/DatabaseAccess.cs) lists each table explicitly. The application receives `UPDATE` on operational tables where it uses row locks such as `SELECT … FOR UPDATE`.
 
-Точный allowlist — [DatabaseAccess.cs](../src/SteamIRL.Api/Data/DatabaseAccess.cs). Автоматических GRANT на все будущие таблицы нет: после новой миграции требуется явное решение о правах и повтор `--grant-database-access`. Для транзакционных блокировок `SELECT … FOR UPDATE/SHARE` runtime имеет UPDATE соответствующих операционных таблиц.
+The application login can delete profile comments, library entries and expired retry records. It can also delete activities, dependent links, games and participations during the moderator-only activity purge. Foreign keys constrain this operation. Both decision tables grant the application only `SELECT` and `INSERT`. Identity role membership is read-only for the application.
 
-## Первичная настройка
+PostgreSQL grants apply to the shared application login. The API checks the authenticated account, resource ownership and moderator status for individual requests. The application uses API authorisation for these checks. The `Moderator` role is an ASP.NET Core Identity role assigned by a separate CLI command.
 
-`--bootstrap-database` выполняется только администратором **выделенной** базы SteamIRL. Он создаёт три непривилегированные роли, устанавливает пароли из окружения, отбирает права PUBLIC на базу/схему и передаёт владение существующих таблиц/представлений мигратору. Последовательности Identity переходят вместе с таблицей. Роли с неожиданными привилегиями/членством отклоняются, а не используются молча.
+## Setup and verification
 
-Далее мигратор выполняет `--migrate`, затем `--grant-database-access`; только после этого запускается web с логином приложения. Это отдельные одноразовые сервисы `bootstrap → migrate → grant-access` в Compose. Bootstrap повторяемый, но смена переданных паролей меняет соответствующие роли: не генерировать новый `.env` поверх действующего.
+1. Run `--bootstrap-database` as the installation administrator on the dedicated database. The command creates the three roles, sets passwords from the environment, revokes public access and transfers ownership to the migrator. Identity sequences follow their tables. Bootstrap rejects unexpected elevated privileges and memberships.
+2. Run `--migrate` as the migrator, then `--grant-database-access` with the same login. Review the allowlist and reapply grants after every schema change. New tables require explicit grants.
+3. Start the API with the application login. [Compose](../compose.yaml) runs the one-off services in the order `bootstrap → migrate → grant-access` before the API. The [local setup script](../scripts/Initialize-LocalDatabase.ps1) uses the same sequence.
+4. Run [verify-access.sql](../database/verify-access.sql) as the application login. Check the actual `current_user`, role flags and permissions. The expected result is false for elevated capabilities and true for inserting games.
+5. Run [expert-queries.sql](../database/expert-queries.sql) as the reader. Confirm that email is masked and the three reports load. A separate attempt to select from `public."AspNetUsers"` should fail with insufficient privilege.
 
-Не изменять первоначальный `POSTGRES_USER` при использовании уже созданного Docker-тома: сохранить логин администратора, которым том инициализирован. Смена значения `.env` сама по себе не создаёт пользователя в старом томе. Для локальной существующей БД скрипт инициализации поддерживает отдельный `STEAMIRL_ADMIN_CONNECTION`. Рабочие данные не удаляются и том не пересоздаётся.
+Keep the original `POSTGRES_USER` when reusing an existing Docker volume. Changing the environment file alone leaves the original login in place. The bootstrap command sets the project passwords again on each run. Keep the existing secrets file unless intentionally rotating credentials. For an existing local database the initialisation script accepts a separate `STEAMIRL_ADMIN_CONNECTION`.
 
-При нормальном старте `DatabaseAccess.VerifyApplication` проверяет права фактического `current_user`: привилегированные атрибуты, владение БД/объектами, CREATE в public и членство в других ролях. Небезопасный запуск отклоняется. `Testing:SkipDatabaseRoleCheck` устанавливается только внутри интеграционной фабрики: старые тесты мигрируют одноразовые базы и имитируют недоступную БД. В `.env`, Compose, обычных настройках и скрипте запуска этот флаг отсутствует; Start-LocalApi удаляет его из окружения. Отдельные тесты запускают полный HTTP-сценарий под реально ограниченным логином и проверяют сам guard.
+At startup `DatabaseAccess.VerifyApplication` checks the connected user for privileged attributes, database or object ownership, permission to create objects in `public` and membership in other roles. It rejects a connection that fails these checks. Disposable integration fixtures can set `Testing:SkipDatabaseRoleCheck` for their setup. The normal local launch script clears this flag. The [access tests](../tests/SteamIRL.Api.IntegrationTests/DatabaseAccessTests.cs) exercise a restricted login and verify rejection of the administrator and owner.
 
-## Представления и аудит
+## Reporting and audit
 
-- `reporting.account_directory`: ID, публичный псевдоним и полная маска `***@***`. Исходный email, PasswordHash, нормализованные адреса, stamps и токены отсутствуют. Идентификатор/псевдоним остаются данными аккаунта: это ограниченный экспертный доступ, не обещание полной анонимизации.
-- `reporting.location_catalogue`: только Approved-площадки и включённые виды спорта.
-- `reporting.session_overview`: дополнительные места, активные отклики и вычисленный статус; скрытые площадки/выключенные активности не раскрываются. Отклики не выдаются за подтверждённое присутствие.
-- `protect_moderation_decision()` и триггеры запрещают UPDATE/DELETE/TRUNCATE решений, даже при случайном запросе владельца таблицы. Функция не имеет SECURITY DEFINER; произвольные SQL-команды не выполняет, search_path фиксирован. Владелец может изменить схему для отдельно согласованной политики хранения/US19; runtime не может отключить защиту.
+- `reporting.account_directory` exposes the account ID, public display name and `***@***` for a supplied email. A missing email yields NULL. The view omits addresses, password hashes, lookup values, security markers and tokens. The ID and display name remain identifiable, so access is restricted.
+- `reporting.location_catalogue` shows approved venues with enabled activity links.
+- `reporting.session_overview` shows games at approved venues with enabled links, including additional capacity, active responses, remaining places and calculated status. A response expresses intent to attend.
+- Both catalogue and game views check venue approval and link status. Their current SQL has no filter on `activities.is_removed`. The reader is intended for controlled assessment.
+- Four triggers call `public.protect_moderation_decision()` on `moderation_decisions` and `activity_submission_decisions`. They reject row updates and deletes and table truncation with SQLSTATE `55000`. This protects the audit from accidental changes even under the owner login. The function uses a fixed search path and runs with invoker privileges. A controlled retention process under US19 would require separate review by the schema owner.
 
-## Работа с секретами
+The [reporting migration](../src/SteamIRL.Api/Data/Migrations/20261111183414_DatabaseAssessmentArtifacts.cs) defines the views and trigger function. The [activity decision migration](../src/SteamIRL.Api/Data/Migrations/20261125191805_ProtectActivitySubmissionDecisions.cs) extends protection to activity proposals.
 
-`scripts/New-LocalSecrets.ps1` генерирует четыре разных случайных значения, не печатает их и не перезаписывает существующий файл. `.env.example` содержит только пустые поля; действующие `.env`, ключи Data Protection, локальные данные PostgreSQL и результаты QA исключены из Git. Ограничить доступ к файлу средствами ОС; для публичного размещения использовать защищённое хранилище секретов и TLS.
+## Secret handling
 
-В CI пароли генерируются заново для каждого запуска и маскируются в логах; фиксированных рабочих паролей в YAML нет. Тестовый пароль Identity также создаётся в памяти. `scripts/Check-Repository.ps1` проверяет отслеживаемые пути и поддерживаемые сигнатуры ключей/токенов/литеральных строк подключения, не выводя найденные значения. Это дополнительная проверка, а не доказательство обнаружения любых секретов. В локальном Git нет `.env`, `.local`, приватных ключей или дампа данных.
+Registration uses ASP.NET Core Identity to hash passwords and stores the encoded result in `PasswordHash`. The API uses the Identity password verifier. PostgreSQL login passwords are separate from account passwords.
 
-Миграции и `database/schema.sql` содержат DDL и публичные справочные записи, а не выгрузку пользовательских аккаунтов. Проверка словаря читает системные каталоги, не строки пользователей. `pg_dumpall` и выгрузки кластерных паролей не используются.
+[New-LocalSecrets.ps1](../scripts/New-LocalSecrets.ps1) generates four independent random values, suppresses their output and refuses to overwrite an existing file. The [environment template](../.env.example) contains placeholders. Restrict local access to the actual secrets file. Use protected secret storage and TLS for public hosting.
 
-Технические основания: [привилегии PostgreSQL 17](https://www.postgresql.org/docs/17/ddl-priv.html), [CREATE VIEW и модель доступа](https://www.postgresql.org/docs/17/sql-createview.html), [default privileges](https://www.postgresql.org/docs/17/sql-alterdefaultprivileges.html). Права владельца нельзя свести к обычному GRANT, поэтому владелец и runtime разделены.
+The [ignore rules](../.gitignore) exclude local secrets, Data Protection keys, PostgreSQL data and test artifacts. CI generates passwords for each run and masks them in logs. The test suite creates account passwords in memory. [Check-Repository.ps1](../scripts/Check-Repository.ps1) checks tracked paths and supported credential patterns without printing matched values. Its scope is limited to the patterns it recognises.
+
+The migrations and [DDL](../database/schema.sql) contain schema definitions and public seed records. The [metadata export](../database/describe.sql) reads PostgreSQL system catalogues only. The assessment uses synthetic accounts and excludes user dumps and cluster passwords.
+
+Further reading includes [PostgreSQL privileges](https://www.postgresql.org/docs/17/ddl-priv.html), [view permissions](https://www.postgresql.org/docs/17/sql-createview.html) and [default privileges](https://www.postgresql.org/docs/17/sql-alterdefaultprivileges.html).

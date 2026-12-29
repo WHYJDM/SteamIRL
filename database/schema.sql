@@ -45,7 +45,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102165322_InitialActivities') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261102165322_InitialActivities', '10.0.5');
+    VALUES ('20261102165322_InitialActivities', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;
@@ -224,7 +224,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102171748_AccountsAndProfiles') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261102171748_AccountsAndProfiles', '10.0.5');
+    VALUES ('20261102171748_AccountsAndProfiles', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;
@@ -315,7 +315,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104122844_LocationsAndActivities') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261104122844_LocationsAndActivities', '10.0.5');
+    VALUES ('20261104122844_LocationsAndActivities', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;
@@ -441,7 +441,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131059_SessionsAndParticipation') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261104131059_SessionsAndParticipation', '10.0.5');
+    VALUES ('20261104131059_SessionsAndParticipation', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;
@@ -751,7 +751,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104184139_ContributionsAndModeration') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261104184139_ContributionsAndModeration', '10.0.5');
+    VALUES ('20261104184139_ContributionsAndModeration', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;
@@ -812,7 +812,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261111183414_DatabaseAssessmentArtifacts') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261111183414_DatabaseAssessmentArtifacts', '10.0.5');
+    VALUES ('20261111183414_DatabaseAssessmentArtifacts', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;
@@ -830,11 +830,19 @@ BEGIN
         CONSTRAINT "FK_user_library_activities_AspNetUsers_user_id" FOREIGN KEY (user_id) REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE,
         CONSTRAINT "FK_user_library_activities_activities_activity_id" FOREIGN KEY (activity_id) REFERENCES activities (id) ON DELETE RESTRICT
     );
+    END IF;
+END $EF$;
 
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261124141404_AccountActivityLibrary') THEN
     CREATE INDEX ix_user_library_activities_activity_id ON user_library_activities (activity_id);
+    END IF;
+END $EF$;
 
-    -- One-time demo backfill for accounts that already exist during this migration.
-    -- Registration intentionally does not add games to new accounts.
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261124141404_AccountActivityLibrary') THEN
     INSERT INTO user_library_activities (user_id, activity_id, added_at)
     SELECT users."Id", activities.id, CURRENT_TIMESTAMP
     FROM "AspNetUsers" AS users
@@ -847,7 +855,399 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261124141404_AccountActivityLibrary') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20261124141404_AccountActivityLibrary', '10.0.5');
+    VALUES ('20261124141404_AccountActivityLibrary', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    ALTER TABLE activities ADD banner_url character varying(1000) NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    ALTER TABLE activities ADD category character varying(80) NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    ALTER TABLE activities ADD creator_id uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    ALTER TABLE activities ADD photo_urls_json jsonb NOT NULL DEFAULT '[]';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    ALTER TABLE activities ADD video_url character varying(1000) NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    CREATE TABLE activity_submissions (
+        "Id" uuid NOT NULL,
+        "AuthorId" uuid NOT NULL,
+        "Name" character varying(120) NOT NULL,
+        "Slug" character varying(80) NOT NULL,
+        "Category" character varying(80) NOT NULL,
+        "Description" character varying(2000) NOT NULL,
+        "BannerUrl" character varying(1000) NOT NULL,
+        "VideoUrl" character varying(1000) NOT NULL,
+        "PhotoUrlsJson" jsonb NOT NULL,
+        "State" character varying(16) NOT NULL,
+        "SubmittedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_activity_submissions" PRIMARY KEY ("Id"),
+        CONSTRAINT ck_activity_submission_state CHECK ("State" IN ('Pending','Approved','Rejected')),
+        CONSTRAINT "FK_activity_submissions_AspNetUsers_AuthorId" FOREIGN KEY ("AuthorId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    CREATE TABLE activity_submission_decisions (
+        "Id" uuid NOT NULL,
+        "SubmissionId" uuid NOT NULL,
+        "ModeratorId" uuid NOT NULL,
+        "Action" character varying(20) NOT NULL,
+        "Reason" character varying(1000) NOT NULL,
+        "DecidedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_activity_submission_decisions" PRIMARY KEY ("Id"),
+        CONSTRAINT ck_activity_submission_decision_action CHECK ("Action" IN ('Approve','Reject')),
+        CONSTRAINT ck_activity_submission_decision_reason CHECK (length(trim("Reason")) >= 10),
+        CONSTRAINT "FK_activity_submission_decisions_AspNetUsers_ModeratorId" FOREIGN KEY ("ModeratorId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_activity_submission_decisions_activity_submissions_Submissi~" FOREIGN KEY ("SubmissionId") REFERENCES activity_submissions ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    UPDATE activities SET banner_url = '', category = '', creator_id = NULL, photo_urls_json = '[]', video_url = ''
+    WHERE id = '11111111-1111-4111-8111-111111111111';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    UPDATE activities SET banner_url = '', category = '', creator_id = NULL, photo_urls_json = '[]', video_url = ''
+    WHERE id = '22222222-2222-4222-8222-222222222222';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    UPDATE activities SET banner_url = '', category = '', creator_id = NULL, photo_urls_json = '[]', video_url = ''
+    WHERE id = '33333333-3333-4333-8333-333333333333';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    UPDATE activities SET banner_url = '', category = '', creator_id = NULL, photo_urls_json = '[]', video_url = ''
+    WHERE id = '44444444-4444-4444-8444-444444444444';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    CREATE INDEX "IX_activities_creator_id" ON activities (creator_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    CREATE INDEX "IX_activity_submission_decisions_ModeratorId" ON activity_submission_decisions ("ModeratorId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    CREATE UNIQUE INDEX "IX_activity_submission_decisions_SubmissionId" ON activity_submission_decisions ("SubmissionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    CREATE UNIQUE INDEX "IX_activity_submissions_AuthorId_Slug" ON activity_submissions ("AuthorId", "Slug") WHERE "State" = 'Pending';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    CREATE INDEX "IX_activity_submissions_AuthorId_SubmittedAt" ON activity_submissions ("AuthorId", "SubmittedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    CREATE INDEX "IX_activity_submissions_State_SubmittedAt" ON activity_submissions ("State", "SubmittedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    ALTER TABLE activities ADD CONSTRAINT "FK_activities_AspNetUsers_creator_id" FOREIGN KEY (creator_id) REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191117_ActivitySubmissions') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261125191117_ActivitySubmissions', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191805_ProtectActivitySubmissionDecisions') THEN
+    CREATE TRIGGER activity_submission_decisions_immutable
+        BEFORE UPDATE OR DELETE ON public.activity_submission_decisions
+        FOR EACH ROW EXECUTE FUNCTION public.protect_moderation_decision();
+    CREATE TRIGGER activity_submission_decisions_no_truncate
+        BEFORE TRUNCATE ON public.activity_submission_decisions
+        FOR EACH STATEMENT EXECUTE FUNCTION public.protect_moderation_decision();
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125191805_ProtectActivitySubmissionDecisions') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261125191805_ProtectActivitySubmissionDecisions', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125232827_ProfileAppearance') THEN
+    ALTER TABLE public_profiles ADD "AvatarUrl" character varying(1000) NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125232827_ProfileAppearance') THEN
+    ALTER TABLE public_profiles ADD "BackgroundUrl" character varying(1000) NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125232827_ProfileAppearance') THEN
+    ALTER TABLE public_profiles ADD "ThemeColor" character varying(7) NOT NULL DEFAULT '#d5f37c';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125232827_ProfileAppearance') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261125232827_ProfileAppearance', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125235419_ProfileComments') THEN
+    CREATE TABLE profile_comments (
+        id uuid NOT NULL,
+        profile_user_id uuid NOT NULL,
+        author_id uuid NOT NULL,
+        body character varying(500) NOT NULL,
+        created_at timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_profile_comments" PRIMARY KEY (id),
+        CONSTRAINT "FK_profile_comments_AspNetUsers_author_id" FOREIGN KEY (author_id) REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_profile_comments_public_profiles_profile_user_id" FOREIGN KEY (profile_user_id) REFERENCES public_profiles ("UserId") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125235419_ProfileComments') THEN
+    CREATE INDEX "IX_profile_comments_author_id" ON profile_comments (author_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125235419_ProfileComments') THEN
+    CREATE INDEX "IX_profile_comments_profile_user_id_created_at_id" ON profile_comments (profile_user_id, created_at, id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261125235419_ProfileComments') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261125235419_ProfileComments', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    ALTER TABLE activities ADD is_removed boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    ALTER TABLE activities ADD removal_reason character varying(1000) NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    ALTER TABLE activities ADD removed_at timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    ALTER TABLE activities ADD removed_by_id uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    UPDATE activities SET is_removed = FALSE, removal_reason = '', removed_at = NULL, removed_by_id = NULL
+    WHERE id = '11111111-1111-4111-8111-111111111111';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    UPDATE activities SET is_removed = FALSE, removal_reason = '', removed_at = NULL, removed_by_id = NULL
+    WHERE id = '22222222-2222-4222-8222-222222222222';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    UPDATE activities SET is_removed = FALSE, removal_reason = '', removed_at = NULL, removed_by_id = NULL
+    WHERE id = '33333333-3333-4333-8333-333333333333';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    UPDATE activities SET is_removed = FALSE, removal_reason = '', removed_at = NULL, removed_by_id = NULL
+    WHERE id = '44444444-4444-4444-8444-444444444444';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    CREATE INDEX "IX_activities_removed_by_id" ON activities (removed_by_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    ALTER TABLE activities ADD CONSTRAINT "FK_activities_AspNetUsers_removed_by_id" FOREIGN KEY (removed_by_id) REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126103552_SoftRemoveActivities') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261126103552_SoftRemoveActivities', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126130034_EditableStoreEvent') THEN
+    CREATE TABLE store_events (
+        id integer NOT NULL,
+        kicker character varying(60) NOT NULL,
+        title character varying(200) NOT NULL,
+        description character varying(500) NOT NULL,
+        image_url character varying(1000) NOT NULL,
+        updated_at timestamp with time zone NOT NULL,
+        updated_by_id uuid,
+        CONSTRAINT "PK_store_events" PRIMARY KEY (id),
+        CONSTRAINT "FK_store_events_AspNetUsers_updated_by_id" FOREIGN KEY (updated_by_id) REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126130034_EditableStoreEvent') THEN
+    INSERT INTO store_events (id, description, image_url, kicker, title, updated_at, updated_by_id)
+    VALUES (1, 'Позже здесь появятся даты, тематические активности и быстрый переход к играм события.', '', 'Ближайшее событие', 'Тут будет ближайшее большое событие — например, Олимпийские игры', TIMESTAMPTZ '2026-11-26T00:00:00+00:00', NULL);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126130034_EditableStoreEvent') THEN
+    CREATE INDEX "IX_store_events_updated_by_id" ON store_events (updated_by_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261126130034_EditableStoreEvent') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261126130034_EditableStoreEvent', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;

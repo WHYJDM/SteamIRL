@@ -42,18 +42,21 @@ Web-процесс использует отдельного ограничен�
 
 Три сценария по BA, реальные экраны с ошибками, стиль и библиотека компонентов, навигация, P1/прото-персоны, план тестирования и доступность. UX-01…06 реализованы в интерфейсе и покрыты отдельной автоматической browser-проверкой; исторические снимки в PDF явно датированы и не подменяют текущее состояние. Тест с людьми ещё не проведён, а автоматические проверки не выдаются за его результат. [Критерии БД и UX сохранены для следующей проверки](docs/assessment-requirements.md).
 
-## Для проверки БД
+## Database assessment
 
-Основной источник для проверки — публичный репозиторий и его обычная история Git. `SteamIRL-review.bundle` и отдельные метаданные `.local/review-git` использовались как резервный способ передачи в прежней ограниченной среде; для обычного клона и разработки они не нужны. При необходимости локальный bundle можно пересобрать командой `powershell -NoProfile -File scripts/Save-LocalReviewBundle.ps1`.
+Start with the [assessment checklist](docs/expert-checklist.md) for the PostgreSQL 17 and EF Core database. It includes a demonstration sequence, local setup instructions and links to the evidence.
 
-- [Комплект и порядок демонстрации эксперту](docs/expert-checklist.md).
-- [Проверка CI и изоляции тестовых БД](docs/ci-verification.md), [аудит безопасности публичной публикации](docs/publication-security-audit.md).
-- [Словарь всех полей и ограничений](docs/data-dictionary.md), [логическая схема](docs/logical-schema.md), [обоснование 3НФ](docs/normalization.md).
-- [Миграции](src/SteamIRL.Api/Data/Migrations), [идемпотентный DDL](database/schema.sql), [заполнение справочников](database/seed-reference.sql).
-- [Роли, маскирование и секреты](docs/database-security.md), [результаты проверки](docs/database-assessment-verification.md).
-- [Соответствие BA и ещё не реализованные требования](docs/ba-traceability.md).
+- [Data dictionary](docs/data-dictionary.md), [logical schema](docs/logical-schema.md) and [3NF analysis, transactions and indexes](docs/normalization.md).
+- [EF Core migrations](src/SteamIRL.Api/Data/Migrations), [idempotent DDL](database/schema.sql) and [reference seed](database/seed-reference.sql).
+- [Access roles, masking and secrets](docs/database-security.md), [application permissions](database/verify-access.sql) and [reporting queries](database/expert-queries.sql).
+- [Verification results and reproducible SQL](docs/database-assessment-verification.md), [test database isolation](docs/ci-verification.md) and [publication security audit](docs/publication-security-audit.md).
+- [BA traceability and outstanding requirements](docs/ba-traceability.md).
 
-Демонстрационные аккаунты/игры заполняются отдельно через `--seed-demo`, только в разрешённой локальной `_demo` БД. Это не реальные публичные мероприятия и не показатели использования. Инструкции — в документе разработки.
+Use `--seed-demo` with a dedicated local `_demo` database for the demonstration. These synthetic accounts and games are excluded from usage metrics. The web service connects as the restricted application role.
+
+The public Git repository is the primary source. The earlier local review bundle is a fallback for restricted environments and can be rebuilt with `powershell -NoProfile -File scripts/Save-LocalReviewBundle.ps1`.
+
+## Другие материалы проверки
 
 [Модерация и исторические результаты проверки](docs/moderation-verification.md): зафиксированный на дату отчёта прогон, сценарии в Edge и назначение модератора. Текущее количество интеграционных тестов — 113; актуальный результат запуска указывается отдельно от исторического отчёта.
 

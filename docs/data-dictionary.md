@@ -1,158 +1,162 @@
-# Словарь данных SteamIRL
+# SteamIRL data dictionary
 
-Сгенерирован из PostgreSQL после семи миграций. Имена, типы, NULL, значения по умолчанию, ключи и индексы читаются из системного каталога; строки пользователей не выгружаются. Время — `timestamptz` (UTC-момент), UI показывает Europe/Vilnius.
+The PostgreSQL catalogue contains 24 tables including EF Core migration history and 3 reporting views. The export reads metadata only.
+
+The NOT NULL column records the database constraint. For views it describes the view column metadata. The API applies additional validation, including email checks, URL rules and text lengths. Timestamps with time zone identify instants. The UI displays local time in Europe/Vilnius.
+
+See the [logical schema](logical-schema.md), [normalisation and integrity rules](normalization.md) and [access matrix](database-security.md).
 
 ## public.AspNetRoleClaims
 
-Служебные утверждения роли Identity.
+Identity claims assigned to a role.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | integer | True | IDENTITY (d) | Идентификатор записи |
-| RoleId | uuid | True | — | Роль приложения |
-| ClaimType | text | False | — | Тип утверждения |
-| ClaimValue | text | False | — | Значение утверждения |
+| Id | integer | True | IDENTITY BY DEFAULT | Record identifier |
+| RoleId | uuid | True | — | Application role |
+| ClaimType | text | False | — | Claim type |
+| ClaimValue | text | False | — | Claim value |
 
-Ограничения:
+**Constraints**
 
-- `FK_AspNetRoleClaims_AspNetRoles_RoleId`: `FOREIGN KEY ("RoleId") REFERENCES "AspNetRoles"("Id") ON DELETE CASCADE`.
-- `PK_AspNetRoleClaims`: `PRIMARY KEY ("Id")`.
+- `FK_AspNetRoleClaims_AspNetRoles_RoleId` — `FOREIGN KEY ("RoleId") REFERENCES "AspNetRoles"("Id") ON DELETE CASCADE`.
+- `PK_AspNetRoleClaims` — `PRIMARY KEY ("Id")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_AspNetRoleClaims_RoleId" ON public."AspNetRoleClaims" USING btree ("RoleId")`.
 - `CREATE UNIQUE INDEX "PK_AspNetRoleClaims" ON public."AspNetRoleClaims" USING btree ("Id")`.
 
 ## public.AspNetRoles
 
-Роли приложения, включая Moderator; это не роли PostgreSQL.
+Application roles such as Moderator. PostgreSQL uses a separate set of roles.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | uuid | True | — | Идентификатор записи |
-| Name | character varying(256) | False | — | Название |
-| NormalizedName | character varying(256) | False | — | Нормализованное имя роли |
-| ConcurrencyStamp | text | False | — | Токен конкурентного обновления Identity |
+| Id | uuid | True | — | Record identifier |
+| Name | character varying(256) | False | — | Application role name |
+| NormalizedName | character varying(256) | False | — | Unique lookup value for a supplied role name |
+| ConcurrencyStamp | text | False | — | Identity optimistic concurrency token |
 
-Ограничения:
+**Constraints**
 
-- `PK_AspNetRoles`: `PRIMARY KEY ("Id")`.
+- `PK_AspNetRoles` — `PRIMARY KEY ("Id")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE UNIQUE INDEX "PK_AspNetRoles" ON public."AspNetRoles" USING btree ("Id")`.
 - `CREATE UNIQUE INDEX "RoleNameIndex" ON public."AspNetRoles" USING btree ("NormalizedName")`.
 
 ## public.AspNetUserClaims
 
-Служебные утверждения аккаунта Identity.
+Identity claims assigned to an account.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | integer | True | IDENTITY (d) | Идентификатор записи |
-| UserId | uuid | True | — | Связанный аккаунт |
-| ClaimType | text | False | — | Тип утверждения |
-| ClaimValue | text | False | — | Значение утверждения |
+| Id | integer | True | IDENTITY BY DEFAULT | Record identifier |
+| UserId | uuid | True | — | Account identifier |
+| ClaimType | text | False | — | Claim type |
+| ClaimValue | text | False | — | Claim value |
 
-Ограничения:
+**Constraints**
 
-- `FK_AspNetUserClaims_AspNetUsers_UserId`: `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
-- `PK_AspNetUserClaims`: `PRIMARY KEY ("Id")`.
+- `FK_AspNetUserClaims_AspNetUsers_UserId` — `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
+- `PK_AspNetUserClaims` — `PRIMARY KEY ("Id")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_AspNetUserClaims_UserId" ON public."AspNetUserClaims" USING btree ("UserId")`.
 - `CREATE UNIQUE INDEX "PK_AspNetUserClaims" ON public."AspNetUserClaims" USING btree ("Id")`.
 
 ## public.AspNetUserLogins
 
-Служебные связи с провайдерами входа Identity; внешние провайдеры пока не включены.
+External login provider links. SteamIRL currently uses local login.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| LoginProvider | text | True | — | Провайдер входа |
-| ProviderKey | text | True | — | Идентификатор у провайдера |
-| ProviderDisplayName | text | False | — | Название провайдера |
-| UserId | uuid | True | — | Связанный аккаунт |
+| LoginProvider | text | True | — | Login provider |
+| ProviderKey | text | True | — | Account identifier at the provider |
+| ProviderDisplayName | text | False | — | Provider display name |
+| UserId | uuid | True | — | Account identifier |
 
-Ограничения:
+**Constraints**
 
-- `FK_AspNetUserLogins_AspNetUsers_UserId`: `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
-- `PK_AspNetUserLogins`: `PRIMARY KEY ("LoginProvider", "ProviderKey")`.
+- `FK_AspNetUserLogins_AspNetUsers_UserId` — `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
+- `PK_AspNetUserLogins` — `PRIMARY KEY ("LoginProvider", "ProviderKey")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_AspNetUserLogins_UserId" ON public."AspNetUserLogins" USING btree ("UserId")`.
 - `CREATE UNIQUE INDEX "PK_AspNetUserLogins" ON public."AspNetUserLogins" USING btree ("LoginProvider", "ProviderKey")`.
 
 ## public.AspNetUserRoles
 
-Принадлежность аккаунта роли приложения.
+Account membership in an application role.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| UserId | uuid | True | — | Связанный аккаунт |
-| RoleId | uuid | True | — | Роль приложения |
+| UserId | uuid | True | — | Account identifier |
+| RoleId | uuid | True | — | Application role |
 
-Ограничения:
+**Constraints**
 
-- `FK_AspNetUserRoles_AspNetRoles_RoleId`: `FOREIGN KEY ("RoleId") REFERENCES "AspNetRoles"("Id") ON DELETE CASCADE`.
-- `FK_AspNetUserRoles_AspNetUsers_UserId`: `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
-- `PK_AspNetUserRoles`: `PRIMARY KEY ("UserId", "RoleId")`.
+- `FK_AspNetUserRoles_AspNetRoles_RoleId` — `FOREIGN KEY ("RoleId") REFERENCES "AspNetRoles"("Id") ON DELETE CASCADE`.
+- `FK_AspNetUserRoles_AspNetUsers_UserId` — `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
+- `PK_AspNetUserRoles` — `PRIMARY KEY ("UserId", "RoleId")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_AspNetUserRoles_RoleId" ON public."AspNetUserRoles" USING btree ("RoleId")`.
 - `CREATE UNIQUE INDEX "PK_AspNetUserRoles" ON public."AspNetUserRoles" USING btree ("UserId", "RoleId")`.
 
 ## public.AspNetUserTokens
 
-Служебные токены Identity; не публичные данные.
+Private Identity tokens scoped to an account and provider.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| UserId | uuid | True | — | Связанный аккаунт |
-| LoginProvider | text | True | — | Провайдер входа |
-| Name | text | True | — | Название |
-| Value | text | False | — | Служебное значение токена |
+| UserId | uuid | True | — | Account identifier |
+| LoginProvider | text | True | — | Login provider |
+| Name | text | True | — | Token name within the account and provider |
+| Value | text | False | — | Private Identity token value |
 
-Ограничения:
+**Constraints**
 
-- `FK_AspNetUserTokens_AspNetUsers_UserId`: `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
-- `PK_AspNetUserTokens`: `PRIMARY KEY ("UserId", "LoginProvider", "Name")`.
+- `FK_AspNetUserTokens_AspNetUsers_UserId` — `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
+- `PK_AspNetUserTokens` — `PRIMARY KEY ("UserId", "LoginProvider", "Name")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE UNIQUE INDEX "PK_AspNetUserTokens" ON public."AspNetUserTokens" USING btree ("UserId", "LoginProvider", "Name")`.
 
 ## public.AspNetUsers
 
-Приватные данные авторизации ASP.NET Core Identity (US01).
+Private ASP.NET Core Identity account and authentication state (US01).
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | uuid | True | — | Идентификатор записи |
-| CreatedAt | timestamp with time zone | True | — | Момент создания |
-| UserName | character varying(256) | False | — | Имя входа Identity |
-| NormalizedUserName | character varying(256) | False | — | Нормализованное имя входа |
-| Email | character varying(256) | False | — | Приватный email |
-| NormalizedEmail | character varying(256) | False | — | Email в форме для поиска/уникальности |
-| EmailConfirmed | boolean | True | — | Подтверждён ли email |
-| PasswordHash | text | False | — | Хеш пароля Identity, не открытый пароль |
-| SecurityStamp | text | False | — | Метка изменения безопасности |
-| ConcurrencyStamp | text | False | — | Токен конкурентного обновления Identity |
-| PhoneNumber | text | False | — | Неиспользуемое сейчас служебное поле Identity, не собирается UI |
-| PhoneNumberConfirmed | boolean | True | — | Служебный признак Identity |
-| TwoFactorEnabled | boolean | True | — | Служебный признак Identity |
-| LockoutEnd | timestamp with time zone | False | — | Окончание блокировки входа |
-| LockoutEnabled | boolean | True | — | Разрешена ли блокировка входа |
-| AccessFailedCount | integer | True | — | Число неудачных входов |
+| Id | uuid | True | — | Record identifier |
+| CreatedAt | timestamp with time zone | True | — | Creation time |
+| UserName | character varying(256) | False | — | Internal Identity login name |
+| NormalizedUserName | character varying(256) | False | — | Unique lookup value for a supplied login name |
+| Email | character varying(256) | False | — | Private address used for sign-in |
+| NormalizedEmail | character varying(256) | False | — | Unique lookup value for a supplied email |
+| EmailConfirmed | boolean | True | — | Email confirmation flag |
+| PasswordHash | text | False | — | Encoded password hash managed by Identity |
+| SecurityStamp | text | False | — | Identity security state marker |
+| ConcurrencyStamp | text | False | — | Identity optimistic concurrency token |
+| PhoneNumber | text | False | — | Optional Identity field. The UI currently collects no phone number. |
+| PhoneNumberConfirmed | boolean | True | — | Phone confirmation flag |
+| TwoFactorEnabled | boolean | True | — | Two-factor authentication flag |
+| LockoutEnd | timestamp with time zone | False | — | End of sign-in lockout |
+| LockoutEnabled | boolean | True | — | Whether Identity can lock this account |
+| AccessFailedCount | integer | True | — | Failed sign-in counter |
 
-Ограничения:
+**Constraints**
 
-- `PK_AspNetUsers`: `PRIMARY KEY ("Id")`.
+- `PK_AspNetUsers` — `PRIMARY KEY ("Id")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE UNIQUE INDEX "EmailIndex" ON public."AspNetUsers" USING btree ("NormalizedEmail")`.
 - `CREATE UNIQUE INDEX "PK_AspNetUsers" ON public."AspNetUsers" USING btree ("Id")`.
@@ -160,68 +164,139 @@
 
 ## public.__EFMigrationsHistory
 
-Технический журнал применённых миграций EF Core.
+EF Core record of applied migrations.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| MigrationId | character varying(150) | True | — | Идентификатор применённой миграции |
-| ProductVersion | character varying(32) | True | — | Версия EF Core |
+| MigrationId | character varying(150) | True | — | Applied migration identifier |
+| ProductVersion | character varying(32) | True | — | EF Core version that recorded the migration |
 
-Ограничения:
+**Constraints**
 
-- `PK___EFMigrationsHistory`: `PRIMARY KEY ("MigrationId")`.
+- `PK___EFMigrationsHistory` — `PRIMARY KEY ("MigrationId")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE UNIQUE INDEX "PK___EFMigrationsHistory" ON public."__EFMigrationsHistory" USING btree ("MigrationId")`.
 
 ## public.activities
 
-Управляемый справочник видов спорта (US03).
+Sports catalogue and publication status (US03).
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| id | uuid | True | — | Идентификатор записи |
-| slug | character varying(80) | True | — | Уникальное техническое имя активности |
-| name | character varying(120) | True | — | Название |
-| description | character varying(2000) | True | — | Описание |
+| id | uuid | True | — | Record identifier |
+| slug | character varying(80) | True | — | Unique activity slug using lowercase Latin letters and single hyphens between words |
+| name | character varying(120) | True | — | Name |
+| description | character varying(2000) | True | — | Description |
+| banner_url | character varying(1000) | True | ''::character varying | Activity banner URL |
+| category | character varying(80) | True | ''::character varying | Activity category label |
+| creator_id | uuid | False | — | Submitting account, NULL for seeded catalogue entries |
+| photo_urls_json | jsonb | True | '[]'::jsonb | Ordered JSON array of up to four distinct HTTPS photo URLs |
+| video_url | character varying(1000) | True | ''::character varying | Optional activity video URL |
+| is_removed | boolean | True | false | Whether the activity is hidden from the public catalogue |
+| removal_reason | character varying(1000) | True | ''::character varying | Reason for removal |
+| removed_at | timestamp with time zone | False | — | Time of removal |
+| removed_by_id | uuid | False | — | Account that removed the activity |
 
-Ограничения:
+**Constraints**
 
-- `PK_activities`: `PRIMARY KEY (id)`.
-- `ck_activities_slug`: `CHECK (((slug)::text ~ '^[a-z]+(-[a-z]+)*$'::text))`.
+- `FK_activities_AspNetUsers_creator_id` — `FOREIGN KEY (creator_id) REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `FK_activities_AspNetUsers_removed_by_id` — `FOREIGN KEY (removed_by_id) REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `PK_activities` — `PRIMARY KEY (id)`.
+- `ck_activities_slug` — `CHECK (((slug)::text ~ '^[a-z]+(-[a-z]+)*$'::text))`.
 
-Индексы:
+**Indexes**
 
+- `CREATE INDEX "IX_activities_creator_id" ON public.activities USING btree (creator_id)`.
+- `CREATE INDEX "IX_activities_removed_by_id" ON public.activities USING btree (removed_by_id)`.
 - `CREATE UNIQUE INDEX "IX_activities_slug" ON public.activities USING btree (slug)`.
 - `CREATE UNIQUE INDEX "PK_activities" ON public.activities USING btree (id)`.
 
+## public.activity_submission_decisions
+
+Final moderation decision for an activity proposal.
+
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
+| --- | --- | --- | --- | --- |
+| Id | uuid | True | — | Record identifier |
+| SubmissionId | uuid | True | — | Proposal under review |
+| ModeratorId | uuid | True | — | Account making the decision |
+| Action | character varying(20) | True | — | Approve or Reject |
+| Reason | character varying(1000) | True | — | Report category or explanation of a moderation decision |
+| DecidedAt | timestamp with time zone | True | — | Decision time |
+
+**Constraints**
+
+- `FK_activity_submission_decisions_AspNetUsers_ModeratorId` — `FOREIGN KEY ("ModeratorId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `FK_activity_submission_decisions_activity_submissions_Submissi~` — `FOREIGN KEY ("SubmissionId") REFERENCES activity_submissions("Id") ON DELETE RESTRICT`.
+- `PK_activity_submission_decisions` — `PRIMARY KEY ("Id")`.
+- `ck_activity_submission_decision_action` — `CHECK ((("Action")::text = ANY ((ARRAY['Approve'::character varying, 'Reject'::character varying])::text[])))`.
+- `ck_activity_submission_decision_reason` — `CHECK ((length(TRIM(BOTH FROM "Reason")) >= 10))`.
+
+**Indexes**
+
+- `CREATE INDEX "IX_activity_submission_decisions_ModeratorId" ON public.activity_submission_decisions USING btree ("ModeratorId")`.
+- `CREATE UNIQUE INDEX "IX_activity_submission_decisions_SubmissionId" ON public.activity_submission_decisions USING btree ("SubmissionId")`.
+- `CREATE UNIQUE INDEX "PK_activity_submission_decisions" ON public.activity_submission_decisions USING btree ("Id")`.
+
+## public.activity_submissions
+
+Proposed catalogue entries. Each proposal retains its original content.
+
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
+| --- | --- | --- | --- | --- |
+| Id | uuid | True | — | Record identifier |
+| AuthorId | uuid | True | — | Account submitting a proposal or report |
+| Name | character varying(120) | True | — | Name |
+| Slug | character varying(80) | True | — | Proposed slug. One pending proposal per author and slug. |
+| Category | character varying(80) | True | — | Activity category label |
+| Description | character varying(2000) | True | — | Description |
+| BannerUrl | character varying(1000) | True | — | Required HTTPS banner URL for a proposal |
+| VideoUrl | character varying(1000) | True | — | Optional HTTPS video URL |
+| PhotoUrlsJson | jsonb | True | — | Ordered JSON array of up to four distinct HTTPS photo URLs |
+| State | character varying(16) | True | — | Pending, Approved or Rejected |
+| SubmittedAt | timestamp with time zone | True | — | Server time of submission |
+
+**Constraints**
+
+- `FK_activity_submissions_AspNetUsers_AuthorId` — `FOREIGN KEY ("AuthorId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `PK_activity_submissions` — `PRIMARY KEY ("Id")`.
+- `ck_activity_submission_state` — `CHECK ((("State")::text = ANY ((ARRAY['Pending'::character varying, 'Approved'::character varying, 'Rejected'::character varying])::text[])))`.
+
+**Indexes**
+
+- `CREATE UNIQUE INDEX "IX_activity_submissions_AuthorId_Slug" ON public.activity_submissions USING btree ("AuthorId", "Slug") WHERE (("State")::text = 'Pending'::text)`.
+- `CREATE INDEX "IX_activity_submissions_AuthorId_SubmittedAt" ON public.activity_submissions USING btree ("AuthorId", "SubmittedAt")`.
+- `CREATE INDEX "IX_activity_submissions_State_SubmittedAt" ON public.activity_submissions USING btree ("State", "SubmittedAt")`.
+- `CREATE UNIQUE INDEX "PK_activity_submissions" ON public.activity_submissions USING btree ("Id")`.
+
 ## public.content_reports
 
-Приватная жалоба с ровно одной типизированной целью (US13).
+Private report targeting exactly one venue or game (US13).
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | uuid | True | — | Идентификатор записи |
-| AuthorId | uuid | True | — | Автор вклада/жалобы |
-| LocationId | uuid | False | — | Целевая площадка |
-| SessionId | uuid | False | — | Игровое приглашение |
-| Reason | character varying(20) | True | — | Причина жалобы или обоснование решения |
-| Details | character varying(2000) | True | — | Приватные подробности жалобы |
-| State | character varying(16) | True | — | Состояние рассмотрения |
-| SubmittedAt | timestamp with time zone | True | — | Серверное время отправки |
+| Id | uuid | True | — | Record identifier |
+| AuthorId | uuid | True | — | Account submitting a proposal or report |
+| LocationId | uuid | False | — | Venue |
+| SessionId | uuid | False | — | Game invitation |
+| Reason | character varying(20) | True | — | Report category or explanation of a moderation decision |
+| Details | character varying(2000) | True | — | Private report details |
+| State | character varying(16) | True | — | Open, Resolved or Dismissed |
+| SubmittedAt | timestamp with time zone | True | — | Server time of submission |
 
-Ограничения:
+**Constraints**
 
-- `FK_content_reports_AspNetUsers_AuthorId`: `FOREIGN KEY ("AuthorId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
-- `FK_content_reports_locations_LocationId`: `FOREIGN KEY ("LocationId") REFERENCES locations("Id") ON DELETE RESTRICT`.
-- `FK_content_reports_sessions_SessionId`: `FOREIGN KEY ("SessionId") REFERENCES sessions("Id") ON DELETE RESTRICT`.
-- `PK_content_reports`: `PRIMARY KEY ("Id")`.
-- `ck_report_reason`: `CHECK ((("Reason")::text = ANY ((ARRAY['Inaccurate'::character varying, 'Spam'::character varying, 'Abuse'::character varying, 'AccessIssue'::character varying, 'Safety'::character varying, 'Other'::character varying])::text[])))`.
-- `ck_report_state`: `CHECK ((("State")::text = ANY ((ARRAY['Open'::character varying, 'Resolved'::character varying, 'Dismissed'::character varying])::text[])))`.
-- `ck_report_target`: `CHECK ((("LocationId" IS NOT NULL) <> ("SessionId" IS NOT NULL)))`.
+- `FK_content_reports_AspNetUsers_AuthorId` — `FOREIGN KEY ("AuthorId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `FK_content_reports_locations_LocationId` — `FOREIGN KEY ("LocationId") REFERENCES locations("Id") ON DELETE RESTRICT`.
+- `FK_content_reports_sessions_SessionId` — `FOREIGN KEY ("SessionId") REFERENCES sessions("Id") ON DELETE RESTRICT`.
+- `PK_content_reports` — `PRIMARY KEY ("Id")`.
+- `ck_report_reason` — `CHECK ((("Reason")::text = ANY ((ARRAY['Inaccurate'::character varying, 'Spam'::character varying, 'Abuse'::character varying, 'AccessIssue'::character varying, 'Safety'::character varying, 'Other'::character varying])::text[])))`.
+- `ck_report_state` — `CHECK ((("State")::text = ANY ((ARRAY['Open'::character varying, 'Resolved'::character varying, 'Dismissed'::character varying])::text[])))`.
+- `ck_report_target` — `CHECK ((("LocationId" IS NOT NULL) <> ("SessionId" IS NOT NULL)))`.
 
-Индексы:
+**Indexes**
 
 - `CREATE UNIQUE INDEX "IX_content_reports_AuthorId_LocationId_Reason" ON public.content_reports USING btree ("AuthorId", "LocationId", "Reason") WHERE ((("State")::text = 'Open'::text) AND ("LocationId" IS NOT NULL))`.
 - `CREATE UNIQUE INDEX "IX_content_reports_AuthorId_SessionId_Reason" ON public.content_reports USING btree ("AuthorId", "SessionId", "Reason") WHERE ((("State")::text = 'Open'::text) AND ("SessionId" IS NOT NULL))`.
@@ -233,28 +308,28 @@
 
 ## public.idempotency_requests
 
-Результат команды для безопасного повтора в течение 24 часов.
+Command outcome for safe retries within 24 hours.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | uuid | True | — | Идентификатор записи |
-| UserId | uuid | True | — | Связанный аккаунт |
-| Key | character varying(128) | True | — | Ключ повторяемой команды |
-| Operation | character varying(100) | True | — | Вид команды |
-| RequestHash | character varying(64) | True | — | SHA-256 нормализованных параметров |
-| ResponseJson | jsonb | True | — | Сохранённый исходный ответ команды |
-| ContentType | character varying(80) | True | — | Тип ответа |
-| ResourceLocation | character varying(200) | False | — | Ссылка на созданный ресурс |
-| ResponseStatus | integer | True | — | Исходный HTTP-статус |
-| CreatedAt | timestamp with time zone | True | — | Момент создания |
-| ExpiresAt | timestamp with time zone | True | — | Окончание гарантии повтора |
+| Id | uuid | True | — | Record identifier |
+| UserId | uuid | True | — | Account identifier |
+| Key | character varying(128) | True | — | Client retry key scoped to the account |
+| Operation | character varying(100) | True | — | Command type |
+| RequestHash | character varying(64) | True | — | SHA-256 digest of the serialised command payload |
+| ResponseJson | jsonb | True | — | Original JSON response for a retry |
+| ContentType | character varying(80) | True | — | Original response media type |
+| ResourceLocation | character varying(200) | False | — | Optional URI of the created resource |
+| ResponseStatus | integer | True | — | Original HTTP status code |
+| CreatedAt | timestamp with time zone | True | — | Creation time |
+| ExpiresAt | timestamp with time zone | True | — | End of the 24-hour retry window |
 
-Ограничения:
+**Constraints**
 
-- `FK_idempotency_requests_AspNetUsers_UserId`: `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
-- `PK_idempotency_requests`: `PRIMARY KEY ("Id")`.
+- `FK_idempotency_requests_AspNetUsers_UserId` — `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `PK_idempotency_requests` — `PRIMARY KEY ("Id")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_idempotency_requests_ExpiresAt" ON public.idempotency_requests USING btree ("ExpiresAt")`.
 - `CREATE UNIQUE INDEX "IX_idempotency_requests_UserId_Key" ON public.idempotency_requests USING btree ("UserId", "Key")`.
@@ -262,61 +337,61 @@
 
 ## public.location_activities
 
-Связь площадки и активности; отключение без удаления истории.
+Venue and activity link. Disabling a link preserves references from past games.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| LocationId | uuid | True | — | Целевая площадка |
-| ActivityId | uuid | True | — | Активность справочника |
-| IsEnabled | boolean | True | true | Поддерживается ли активность сейчас |
+| LocationId | uuid | True | — | Venue |
+| ActivityId | uuid | True | — | Catalogue activity |
+| IsEnabled | boolean | True | true | Whether the venue supports this activity |
 
-Ограничения:
+**Constraints**
 
-- `FK_location_activities_activities_ActivityId`: `FOREIGN KEY ("ActivityId") REFERENCES activities(id) ON DELETE RESTRICT`.
-- `FK_location_activities_locations_LocationId`: `FOREIGN KEY ("LocationId") REFERENCES locations("Id") ON DELETE RESTRICT`.
-- `PK_location_activities`: `PRIMARY KEY ("LocationId", "ActivityId")`.
+- `FK_location_activities_activities_ActivityId` — `FOREIGN KEY ("ActivityId") REFERENCES activities(id) ON DELETE RESTRICT`.
+- `FK_location_activities_locations_LocationId` — `FOREIGN KEY ("LocationId") REFERENCES locations("Id") ON DELETE RESTRICT`.
+- `PK_location_activities` — `PRIMARY KEY ("LocationId", "ActivityId")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_location_activities_ActivityId_LocationId" ON public.location_activities USING btree ("ActivityId", "LocationId")`.
 - `CREATE UNIQUE INDEX "PK_location_activities" ON public.location_activities USING btree ("LocationId", "ActivityId")`.
 
 ## public.location_submissions
 
-Новая площадка или версия исправления, ожидающая проверки (US05–06).
+New venue or correction submitted for review (US05–06).
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | uuid | True | — | Идентификатор записи |
-| AuthorId | uuid | True | — | Автор вклада/жалобы |
-| LocationId | uuid | True | — | Целевая площадка |
-| Kind | character varying(16) | True | — | Вид записи: Planned/Immediate для игры, New/Correction для заявки |
-| State | character varying(16) | True | — | Состояние рассмотрения |
-| BaseRevision | bigint | True | — | Версия площадки, на основе которой подготовлено предложение |
-| Fingerprint | character varying(64) | True | — | Отпечаток для проверки точного дубля |
-| Name | character varying(200) | True | — | Название |
-| Description | character varying(4000) | True | — | Описание |
-| Address | character varying(300) | True | — | Адрес или ориентир площадки |
-| Latitude | numeric(9,6) | True | — | Широта общественной площадки, не геолокация человека |
-| Longitude | numeric(9,6) | True | — | Долгота общественной площадки |
-| SourceUrl | character varying(1000) | True | — | Необязательная HTTPS-ссылка на источник |
-| CoordinateNote | character varying(500) | True | — | Точность точки и ориентиры |
-| AccessNotes | character varying(2000) | True | — | Условия доступа и инвентарь |
-| Evidence | character varying(2000) | True | — | Источник/обоснование изменения, приватно для автора и модератора |
-| OriginalDataJson | jsonb | True | — | Исторический снимок прежней версии |
-| SubmittedAt | timestamp with time zone | True | — | Серверное время отправки |
+| Id | uuid | True | — | Record identifier |
+| AuthorId | uuid | True | — | Account submitting a proposal or report |
+| LocationId | uuid | True | — | Venue |
+| Kind | character varying(16) | True | — | New or Correction |
+| State | character varying(16) | True | — | Pending, Approved or Rejected |
+| BaseRevision | bigint | True | — | Venue revision used to prepare the proposal |
+| Fingerprint | character varying(64) | True | — | Digest used to detect duplicate venue proposals |
+| Name | character varying(200) | True | — | Name |
+| Description | character varying(4000) | True | — | Description |
+| Address | character varying(300) | True | — | Venue address or landmark |
+| Latitude | numeric(9,6) | True | — | Venue latitude in degrees, from −90 to 90 |
+| Longitude | numeric(9,6) | True | — | Venue longitude in degrees, from −180 to 180 |
+| SourceUrl | character varying(1000) | True | — | Optional HTTPS source for venue information |
+| CoordinateNote | character varying(500) | True | — | Precision of the map point and nearby landmarks |
+| AccessNotes | character varying(2000) | True | — | Access conditions and available equipment |
+| Evidence | character varying(2000) | True | — | Private supporting information for the author and moderator |
+| OriginalDataJson | jsonb | True | — | Prior venue snapshot for a correction, JSON null for a new venue |
+| SubmittedAt | timestamp with time zone | True | — | Server time of submission |
 
-Ограничения:
+**Constraints**
 
-- `FK_location_submissions_AspNetUsers_AuthorId`: `FOREIGN KEY ("AuthorId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
-- `FK_location_submissions_locations_LocationId`: `FOREIGN KEY ("LocationId") REFERENCES locations("Id") ON DELETE RESTRICT`.
-- `PK_location_submissions`: `PRIMARY KEY ("Id")`.
-- `ck_submission_coordinates`: `CHECK (((("Latitude" >= ('-90'::integer)::numeric) AND ("Latitude" <= (90)::numeric)) AND (("Longitude" >= ('-180'::integer)::numeric) AND ("Longitude" <= (180)::numeric))))`.
-- `ck_submission_kind`: `CHECK ((("Kind")::text = ANY ((ARRAY['New'::character varying, 'Correction'::character varying])::text[])))`.
-- `ck_submission_revision`: `CHECK (("BaseRevision" >= 1))`.
-- `ck_submission_state`: `CHECK ((("State")::text = ANY ((ARRAY['Pending'::character varying, 'Approved'::character varying, 'Rejected'::character varying])::text[])))`.
+- `FK_location_submissions_AspNetUsers_AuthorId` — `FOREIGN KEY ("AuthorId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `FK_location_submissions_locations_LocationId` — `FOREIGN KEY ("LocationId") REFERENCES locations("Id") ON DELETE RESTRICT`.
+- `PK_location_submissions` — `PRIMARY KEY ("Id")`.
+- `ck_submission_coordinates` — `CHECK (((("Latitude" >= ('-90'::integer)::numeric) AND ("Latitude" <= (90)::numeric)) AND (("Longitude" >= ('-180'::integer)::numeric) AND ("Longitude" <= (180)::numeric))))`.
+- `ck_submission_kind` — `CHECK ((("Kind")::text = ANY ((ARRAY['New'::character varying, 'Correction'::character varying])::text[])))`.
+- `ck_submission_revision` — `CHECK (("BaseRevision" >= 1))`.
+- `ck_submission_state` — `CHECK ((("State")::text = ANY ((ARRAY['Pending'::character varying, 'Approved'::character varying, 'Rejected'::character varying])::text[])))`.
 
-Индексы:
+**Indexes**
 
 - `CREATE UNIQUE INDEX "IX_location_submissions_AuthorId_Fingerprint" ON public.location_submissions USING btree ("AuthorId", "Fingerprint") WHERE (("State")::text = 'Pending'::text)`.
 - `CREATE INDEX "IX_location_submissions_AuthorId_SubmittedAt" ON public.location_submissions USING btree ("AuthorId", "SubmittedAt")`.
@@ -327,66 +402,66 @@
 
 ## public.locations
 
-Площадка и её текущая одобренная/ожидающая версия (US03,05,06,14).
+Current venue details, review status and revision (US03, US05, US06, US14).
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | uuid | True | — | Идентификатор записи |
-| Name | character varying(200) | True | — | Название |
-| Description | character varying(4000) | True | — | Описание |
-| Address | character varying(300) | True | — | Адрес или ориентир площадки |
-| Latitude | numeric(9,6) | True | — | Широта общественной площадки, не геолокация человека |
-| Longitude | numeric(9,6) | True | — | Долгота общественной площадки |
-| ApprovalStatus | character varying(16) | True | — | Pending/Approved/Rejected/Removed |
-| UpdatedAt | timestamp with time zone | True | — | Момент последнего изменения |
-| SourceUrl | character varying(1000) | True | — | Необязательная HTTPS-ссылка на источник |
-| SourceCheckedAt | timestamp with time zone | True | — | Время проверки сведений |
-| CoordinateNote | character varying(500) | True | — | Точность точки и ориентиры |
-| AccessNotes | character varying(2000) | True | — | Условия доступа и инвентарь |
-| Revision | bigint | True | 1 | Версия текущей записи для защиты от устаревших исправлений |
+| Id | uuid | True | — | Record identifier |
+| Name | character varying(200) | True | — | Name |
+| Description | character varying(4000) | True | — | Description |
+| Address | character varying(300) | True | — | Venue address or landmark |
+| Latitude | numeric(9,6) | True | — | Venue latitude in degrees, from −90 to 90 |
+| Longitude | numeric(9,6) | True | — | Venue longitude in degrees, from −180 to 180 |
+| ApprovalStatus | character varying(16) | True | — | Pending, Approved, Rejected or Removed |
+| UpdatedAt | timestamp with time zone | True | — | Last modification time |
+| SourceUrl | character varying(1000) | True | — | Optional HTTPS source for venue information |
+| SourceCheckedAt | timestamp with time zone | True | — | Recorded time of the source check |
+| CoordinateNote | character varying(500) | True | — | Precision of the map point and nearby landmarks |
+| AccessNotes | character varying(2000) | True | — | Access conditions and available equipment |
+| Revision | bigint | True | 1 | Current venue revision, starting at 1 |
 
-Ограничения:
+**Constraints**
 
-- `PK_locations`: `PRIMARY KEY ("Id")`.
-- `ck_location_latitude`: `CHECK ((("Latitude" >= ('-90'::integer)::numeric) AND ("Latitude" <= (90)::numeric)))`.
-- `ck_location_longitude`: `CHECK ((("Longitude" >= ('-180'::integer)::numeric) AND ("Longitude" <= (180)::numeric)))`.
-- `ck_location_name`: `CHECK ((length(TRIM(BOTH FROM "Name")) > 0))`.
-- `ck_location_revision`: `CHECK (("Revision" >= 1))`.
-- `ck_location_status`: `CHECK ((("ApprovalStatus")::text = ANY ((ARRAY['Pending'::character varying, 'Approved'::character varying, 'Rejected'::character varying, 'Removed'::character varying])::text[])))`.
+- `PK_locations` — `PRIMARY KEY ("Id")`.
+- `ck_location_latitude` — `CHECK ((("Latitude" >= ('-90'::integer)::numeric) AND ("Latitude" <= (90)::numeric)))`.
+- `ck_location_longitude` — `CHECK ((("Longitude" >= ('-180'::integer)::numeric) AND ("Longitude" <= (180)::numeric)))`.
+- `ck_location_name` — `CHECK ((length(TRIM(BOTH FROM "Name")) > 0))`.
+- `ck_location_revision` — `CHECK (("Revision" >= 1))`.
+- `ck_location_status` — `CHECK ((("ApprovalStatus")::text = ANY ((ARRAY['Pending'::character varying, 'Approved'::character varying, 'Rejected'::character varying, 'Removed'::character varying])::text[])))`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_locations_ApprovalStatus_Name_Id" ON public.locations USING btree ("ApprovalStatus", "Name", "Id")`.
 - `CREATE UNIQUE INDEX "PK_locations" ON public.locations USING btree ("Id")`.
 
 ## public.moderation_decisions
 
-Неизменяемое окончательное решение и исторические снимки аудита (US14).
+Final decision and immutable audit snapshots for a venue submission or report (US14).
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | uuid | True | — | Идентификатор записи |
-| ModeratorId | uuid | True | — | Аккаунт принявшего решение |
-| SubmissionId | uuid | False | — | Предложение площадки/исправления |
-| ReportId | uuid | False | — | Жалоба |
-| Action | character varying(20) | True | — | Approve/Reject/Resolve/Dismiss/RemoveContent |
-| Reason | character varying(1000) | True | — | Причина жалобы или обоснование решения |
-| BeforeJson | jsonb | True | — | Снимок до решения, не публичный ответ |
-| AfterJson | jsonb | True | — | Снимок после решения |
-| AffectedSessions | integer | True | — | Число отменённых активных игр |
-| DecidedAt | timestamp with time zone | True | — | Время решения |
+| Id | uuid | True | — | Record identifier |
+| ModeratorId | uuid | True | — | Account making the decision |
+| SubmissionId | uuid | False | — | Proposal under review |
+| ReportId | uuid | False | — | Report under review |
+| Action | character varying(20) | True | — | Approve or Reject for proposals, Resolve, Dismiss or RemoveContent for reports |
+| Reason | character varying(1000) | True | — | Report category or explanation of a moderation decision |
+| BeforeJson | jsonb | True | — | Private audit snapshot before the decision |
+| AfterJson | jsonb | True | — | Private audit snapshot after the decision |
+| AffectedSessions | integer | True | — | Number of active games cancelled by the decision |
+| DecidedAt | timestamp with time zone | True | — | Decision time |
 
-Ограничения:
+**Constraints**
 
-- `FK_moderation_decisions_AspNetUsers_ModeratorId`: `FOREIGN KEY ("ModeratorId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
-- `FK_moderation_decisions_content_reports_ReportId`: `FOREIGN KEY ("ReportId") REFERENCES content_reports("Id") ON DELETE RESTRICT`.
-- `FK_moderation_decisions_location_submissions_SubmissionId`: `FOREIGN KEY ("SubmissionId") REFERENCES location_submissions("Id") ON DELETE RESTRICT`.
-- `PK_moderation_decisions`: `PRIMARY KEY ("Id")`.
-- `ck_decision_action`: `CHECK (((("SubmissionId" IS NOT NULL) AND (("Action")::text = ANY ((ARRAY['Approve'::character varying, 'Reject'::character varying])::text[]))) OR (("ReportId" IS NOT NULL) AND (("Action")::text = ANY ((ARRAY['Resolve'::character varying, 'Dismiss'::character varying, 'RemoveContent'::character varying])::text[])))))`.
-- `ck_decision_reason`: `CHECK ((length(TRIM(BOTH FROM "Reason")) >= 10))`.
-- `ck_decision_target`: `CHECK ((("SubmissionId" IS NOT NULL) <> ("ReportId" IS NOT NULL)))`.
+- `FK_moderation_decisions_AspNetUsers_ModeratorId` — `FOREIGN KEY ("ModeratorId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `FK_moderation_decisions_content_reports_ReportId` — `FOREIGN KEY ("ReportId") REFERENCES content_reports("Id") ON DELETE RESTRICT`.
+- `FK_moderation_decisions_location_submissions_SubmissionId` — `FOREIGN KEY ("SubmissionId") REFERENCES location_submissions("Id") ON DELETE RESTRICT`.
+- `PK_moderation_decisions` — `PRIMARY KEY ("Id")`.
+- `ck_decision_action` — `CHECK (((("SubmissionId" IS NOT NULL) AND (("Action")::text = ANY ((ARRAY['Approve'::character varying, 'Reject'::character varying])::text[]))) OR (("ReportId" IS NOT NULL) AND (("Action")::text = ANY ((ARRAY['Resolve'::character varying, 'Dismiss'::character varying, 'RemoveContent'::character varying])::text[])))))`.
+- `ck_decision_reason` — `CHECK ((length(TRIM(BOTH FROM "Reason")) >= 10))`.
+- `ck_decision_target` — `CHECK ((("SubmissionId" IS NOT NULL) <> ("ReportId" IS NOT NULL)))`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_moderation_decisions_ModeratorId" ON public.moderation_decisions USING btree ("ModeratorId")`.
 - `CREATE UNIQUE INDEX "IX_moderation_decisions_ReportId" ON public.moderation_decisions USING btree ("ReportId") WHERE ("ReportId" IS NOT NULL)`.
@@ -395,78 +470,105 @@
 
 ## public.participations
 
-Отклик игрока; намерение прийти, без подтверждения присутствия (US10).
+A player response to an invitation (US10). Attendance requires separate evidence.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| SessionId | uuid | True | — | Игровое приглашение |
-| UserId | uuid | True | — | Связанный аккаунт |
-| JoinedAt | timestamp with time zone | True | — | Время отклика |
-| LeftAt | timestamp with time zone | False | — | Время выхода; NULL означает активный отклик |
+| SessionId | uuid | True | — | Game invitation |
+| UserId | uuid | True | — | Account identifier |
+| JoinedAt | timestamp with time zone | True | — | Time of the latest join |
+| LeftAt | timestamp with time zone | False | — | Time of withdrawal, NULL for an active response |
 
-Ограничения:
+**Constraints**
 
-- `FK_participations_AspNetUsers_UserId`: `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
-- `FK_participations_sessions_SessionId`: `FOREIGN KEY ("SessionId") REFERENCES sessions("Id") ON DELETE RESTRICT`.
-- `PK_participations`: `PRIMARY KEY ("SessionId", "UserId")`.
-- `ck_participation_time`: `CHECK ((("LeftAt" IS NULL) OR ("LeftAt" >= "JoinedAt")))`.
+- `FK_participations_AspNetUsers_UserId` — `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `FK_participations_sessions_SessionId` — `FOREIGN KEY ("SessionId") REFERENCES sessions("Id") ON DELETE RESTRICT`.
+- `PK_participations` — `PRIMARY KEY ("SessionId", "UserId")`.
+- `ck_participation_time` — `CHECK ((("LeftAt" IS NULL) OR ("LeftAt" >= "JoinedAt")))`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_participations_UserId_LeftAt" ON public.participations USING btree ("UserId", "LeftAt")`.
 - `CREATE UNIQUE INDEX "PK_participations" ON public.participations USING btree ("SessionId", "UserId")`.
 
+## public.profile_comments
+
+Comments on public profiles with separate references to author and owner.
+
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
+| --- | --- | --- | --- | --- |
+| id | uuid | True | — | Record identifier |
+| profile_user_id | uuid | True | — | Owner of the profile receiving the comment |
+| author_id | uuid | True | — | Account that wrote the comment |
+| body | character varying(500) | True | — | Comment text, 1–500 characters after trimming |
+| created_at | timestamp with time zone | True | — | Comment creation time |
+
+**Constraints**
+
+- `FK_profile_comments_AspNetUsers_author_id` — `FOREIGN KEY (author_id) REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
+- `FK_profile_comments_public_profiles_profile_user_id` — `FOREIGN KEY (profile_user_id) REFERENCES public_profiles("UserId") ON DELETE CASCADE`.
+- `PK_profile_comments` — `PRIMARY KEY (id)`.
+
+**Indexes**
+
+- `CREATE INDEX "IX_profile_comments_author_id" ON public.profile_comments USING btree (author_id)`.
+- `CREATE INDEX "IX_profile_comments_profile_user_id_created_at_id" ON public.profile_comments USING btree (profile_user_id, created_at, id)`.
+- `CREATE UNIQUE INDEX "PK_profile_comments" ON public.profile_comments USING btree (id)`.
+
 ## public.public_profiles
 
-Публичный псевдоним отдельно от приватного аккаунта (US02).
+Public display name and appearance settings (US02).
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| UserId | uuid | True | — | Связанный аккаунт |
-| DisplayName | character varying(60) | True | — | Публичный псевдоним |
+| UserId | uuid | True | — | Account identifier |
+| DisplayName | character varying(60) | True | — | Public display name, 2–60 characters after trimming |
+| AvatarUrl | character varying(1000) | True | ''::character varying | HTTPS avatar URL or empty string |
+| BackgroundUrl | character varying(1000) | True | ''::character varying | HTTPS profile background URL or empty string |
+| ThemeColor | character varying(7) | True | '#d5f37c'::character varying | Profile colour in #RRGGBB format |
 
-Ограничения:
+**Constraints**
 
-- `FK_public_profiles_AspNetUsers_UserId`: `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
-- `PK_public_profiles`: `PRIMARY KEY ("UserId")`.
+- `FK_public_profiles_AspNetUsers_UserId` — `FOREIGN KEY ("UserId") REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
+- `PK_public_profiles` — `PRIMARY KEY ("UserId")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE UNIQUE INDEX "PK_public_profiles" ON public.public_profiles USING btree ("UserId")`.
 
 ## public.sessions
 
-Приглашение на игру, дополнительные места и срок действия (US08–11).
+Game invitation, time window and capacity for additional players (US08–11).
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| Id | uuid | True | — | Идентификатор записи |
-| LocationId | uuid | True | — | Целевая площадка |
-| ActivityId | uuid | True | — | Активность справочника |
-| OrganiserId | uuid | True | — | Организатор приглашения |
-| Kind | character varying(16) | True | — | Вид записи: Planned/Immediate для игры, New/Correction для заявки |
-| SkillLevel | character varying(16) | True | — | Beginner/Intermediate/Advanced |
-| EquipmentStatus | character varying(20) | True | — | BallAvailable/BallNeeded/NotSpecified |
-| Capacity | integer | True | — | Требуемые дополнительные игроки, 1–30 |
-| StartsAt | timestamp with time zone | True | — | Начало приглашения |
-| EndsAt | timestamp with time zone | True | — | Окончание приглашения |
-| CancelledAt | timestamp with time zone | False | — | Момент отмены, NULL означает отсутствие отмены |
-| CreatedAt | timestamp with time zone | True | — | Момент создания |
-| UpdatedAt | timestamp with time zone | True | — | Момент последнего изменения |
-| CancellationReason | character varying(1000) | False | — | Общая публичная причина отмены без приватной жалобы |
+| Id | uuid | True | — | Record identifier |
+| LocationId | uuid | True | — | Venue |
+| ActivityId | uuid | True | — | Catalogue activity |
+| OrganiserId | uuid | True | — | Account organising the game |
+| Kind | character varying(16) | True | — | Planned or Immediate |
+| SkillLevel | character varying(16) | True | — | Beginner, Intermediate or Advanced |
+| EquipmentStatus | character varying(20) | True | — | BallAvailable, BallNeeded or NotSpecified |
+| Capacity | integer | True | — | Additional players requested, from 1 to 30 |
+| StartsAt | timestamp with time zone | True | — | Game start |
+| EndsAt | timestamp with time zone | True | — | Game end, strictly after the start |
+| CancelledAt | timestamp with time zone | False | — | Cancellation time, NULL while uncancelled |
+| CreatedAt | timestamp with time zone | True | — | Creation time |
+| UpdatedAt | timestamp with time zone | True | — | Last modification time |
+| CancellationReason | character varying(1000) | False | — | Public reason for cancellation without private report details |
 
-Ограничения:
+**Constraints**
 
-- `FK_sessions_AspNetUsers_OrganiserId`: `FOREIGN KEY ("OrganiserId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
-- `FK_sessions_location_activities_LocationId_ActivityId`: `FOREIGN KEY ("LocationId", "ActivityId") REFERENCES location_activities("LocationId", "ActivityId") ON DELETE RESTRICT`.
-- `PK_sessions`: `PRIMARY KEY ("Id")`.
-- `ck_session_capacity`: `CHECK ((("Capacity" >= 1) AND ("Capacity" <= 30)))`.
-- `ck_session_equipment`: `CHECK ((("EquipmentStatus")::text = ANY ((ARRAY['NotSpecified'::character varying, 'BallAvailable'::character varying, 'BallNeeded'::character varying])::text[])))`.
-- `ck_session_kind`: `CHECK ((("Kind")::text = ANY ((ARRAY['Planned'::character varying, 'Immediate'::character varying])::text[])))`.
-- `ck_session_level`: `CHECK ((("SkillLevel")::text = ANY ((ARRAY['Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying])::text[])))`.
-- `ck_session_time`: `CHECK (("EndsAt" > "StartsAt"))`.
+- `FK_sessions_AspNetUsers_OrganiserId` — `FOREIGN KEY ("OrganiserId") REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `FK_sessions_location_activities_LocationId_ActivityId` — `FOREIGN KEY ("LocationId", "ActivityId") REFERENCES location_activities("LocationId", "ActivityId") ON DELETE RESTRICT`.
+- `PK_sessions` — `PRIMARY KEY ("Id")`.
+- `ck_session_capacity` — `CHECK ((("Capacity" >= 1) AND ("Capacity" <= 30)))`.
+- `ck_session_equipment` — `CHECK ((("EquipmentStatus")::text = ANY ((ARRAY['NotSpecified'::character varying, 'BallAvailable'::character varying, 'BallNeeded'::character varying])::text[])))`.
+- `ck_session_kind` — `CHECK ((("Kind")::text = ANY ((ARRAY['Planned'::character varying, 'Immediate'::character varying])::text[])))`.
+- `ck_session_level` — `CHECK ((("SkillLevel")::text = ANY ((ARRAY['Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying])::text[])))`.
+- `ck_session_time` — `CHECK (("EndsAt" > "StartsAt"))`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_sessions_ActivityId_EndsAt" ON public.sessions USING btree ("ActivityId", "EndsAt")`.
 - `CREATE INDEX "IX_sessions_LocationId_ActivityId" ON public.sessions USING btree ("LocationId", "ActivityId")`.
@@ -474,87 +576,111 @@
 - `CREATE INDEX "IX_sessions_OrganiserId_CreatedAt" ON public.sessions USING btree ("OrganiserId", "CreatedAt")`.
 - `CREATE UNIQUE INDEX "PK_sessions" ON public.sessions USING btree ("Id")`.
 
+## public.store_events
+
+Storefront announcement. The API reads entry 1 and allows moderators to change its image.
+
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
+| --- | --- | --- | --- | --- |
+| id | integer | True | — | Record identifier |
+| kicker | character varying(60) | True | — | Short announcement label |
+| title | character varying(200) | True | — | Announcement title |
+| description | character varying(500) | True | — | Description |
+| image_url | character varying(1000) | True | — | HTTPS announcement image URL or empty string |
+| updated_at | timestamp with time zone | True | — | Last modification time |
+| updated_by_id | uuid | False | — | Moderator who last updated the announcement |
+
+**Constraints**
+
+- `FK_store_events_AspNetUsers_updated_by_id` — `FOREIGN KEY (updated_by_id) REFERENCES "AspNetUsers"("Id") ON DELETE RESTRICT`.
+- `PK_store_events` — `PRIMARY KEY (id)`.
+
+**Indexes**
+
+- `CREATE INDEX "IX_store_events_updated_by_id" ON public.store_events USING btree (updated_by_id)`.
+- `CREATE UNIQUE INDEX "PK_store_events" ON public.store_events USING btree (id)`.
+
 ## public.submission_activities
 
-Предложенные активности конкретной заявки.
+Sports proposed in a venue submission.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| SubmissionId | uuid | True | — | Предложение площадки/исправления |
-| ActivityId | uuid | True | — | Активность справочника |
+| SubmissionId | uuid | True | — | Proposal under review |
+| ActivityId | uuid | True | — | Catalogue activity |
 
-Ограничения:
+**Constraints**
 
-- `FK_submission_activities_activities_ActivityId`: `FOREIGN KEY ("ActivityId") REFERENCES activities(id) ON DELETE RESTRICT`.
-- `FK_submission_activities_location_submissions_SubmissionId`: `FOREIGN KEY ("SubmissionId") REFERENCES location_submissions("Id") ON DELETE RESTRICT`.
-- `PK_submission_activities`: `PRIMARY KEY ("SubmissionId", "ActivityId")`.
+- `FK_submission_activities_activities_ActivityId` — `FOREIGN KEY ("ActivityId") REFERENCES activities(id) ON DELETE RESTRICT`.
+- `FK_submission_activities_location_submissions_SubmissionId` — `FOREIGN KEY ("SubmissionId") REFERENCES location_submissions("Id") ON DELETE RESTRICT`.
+- `PK_submission_activities` — `PRIMARY KEY ("SubmissionId", "ActivityId")`.
 
-Индексы:
+**Indexes**
 
 - `CREATE INDEX "IX_submission_activities_ActivityId" ON public.submission_activities USING btree ("ActivityId")`.
 - `CREATE UNIQUE INDEX "PK_submission_activities" ON public.submission_activities USING btree ("SubmissionId", "ActivityId")`.
 
 ## public.user_library_activities
 
-Игры, добавленные в библиотеку конкретного аккаунта. Начальная миграция заполняет Volleyball и Basketball только для уже существующих аккаунтов; новая регистрация оставляет библиотеку пустой.
+Activities saved by an account. A new library starts empty.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| user_id | uuid | True | — | Идентификатор аккаунта |
-| activity_id | uuid | True | — | Активность справочника |
-| added_at | timestamp with time zone | True | — | Время добавления активности в библиотеку |
+| user_id | uuid | True | — | Account identifier |
+| activity_id | uuid | True | — | Activity identifier |
+| added_at | timestamp with time zone | True | — | Time the account added the activity to its library |
 
-Ограничения:
+**Constraints**
 
-- `FK_user_library_activities_AspNetUsers_user_id`: `FOREIGN KEY (user_id) REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
-- `FK_user_library_activities_activities_activity_id`: `FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE RESTRICT`.
-- `PK_user_library_activities`: `PRIMARY KEY (user_id, activity_id)`.
+- `FK_user_library_activities_AspNetUsers_user_id` — `FOREIGN KEY (user_id) REFERENCES "AspNetUsers"("Id") ON DELETE CASCADE`.
+- `FK_user_library_activities_activities_activity_id` — `FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE RESTRICT`.
+- `PK_user_library_activities` — `PRIMARY KEY (user_id, activity_id)`.
 
-Индексы:
+**Indexes**
 
-- `CREATE INDEX ix_user_library_activities_activity_id ON public.user_library_activities USING btree (activity_id)`.
 - `CREATE UNIQUE INDEX "PK_user_library_activities" ON public.user_library_activities USING btree (user_id, activity_id)`.
+- `CREATE INDEX ix_user_library_activities_activity_id ON public.user_library_activities USING btree (activity_id)`.
 
 ## reporting.account_directory
 
-Представление для контролируемого чтения: email полностью маскирован, поля авторизации исключены.
+Restricted report with fully masked email and public display name.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| user_id | uuid | False | — | Идентификатор аккаунта |
-| display_name | character varying(60) | False | — | Публичный псевдоним |
-| email_masked | text | False | — | Полная маска email; исходный адрес не выдаётся |
+| user_id | uuid | False | — | Account identifier |
+| display_name | character varying(60) | False | — | Public display name |
+| email_masked | text | False | — | Fixed mask for a supplied email, NULL for a missing email |
 
 ## reporting.location_catalogue
 
-Представление одобренных площадок и включённых активностей.
+Approved venues and enabled activity links.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| location_id | uuid | False | — | Площадка |
-| location_name | character varying(200) | False | — | Название площадки |
-| address | character varying(300) | False | — | Адрес или ориентир площадки |
-| latitude | numeric(9,6) | False | — | Широта общественной площадки, не геолокация человека |
-| longitude | numeric(9,6) | False | — | Долгота общественной площадки |
-| updated_at | timestamp with time zone | False | — | Время обновления площадки |
-| activity_id | uuid | False | — | Активность |
-| activity_slug | character varying(80) | False | — | Техническое имя активности |
-| activity_name | character varying(120) | False | — | Название активности |
+| location_id | uuid | False | — | Venue identifier |
+| location_name | character varying(200) | False | — | Venue name |
+| address | character varying(300) | False | — | Venue address or landmark |
+| latitude | numeric(9,6) | False | — | Venue latitude in degrees, from −90 to 90 |
+| longitude | numeric(9,6) | False | — | Venue longitude in degrees, from −180 to 180 |
+| updated_at | timestamp with time zone | False | — | Last modification time |
+| activity_id | uuid | False | — | Activity identifier |
+| activity_slug | character varying(80) | False | — | Activity slug |
+| activity_name | character varying(120) | False | — | Activity name |
 
 ## reporting.session_overview
 
-Отчёт о приглашениях и откликах; статус вычисляется, это не учёт посещаемости.
+Invitations, active responses and status calculated at query time.
 
-| Поле | Тип PostgreSQL | NOT NULL | Default / Identity | Назначение |
+| Column | PostgreSQL type | NOT NULL | Default / identity | Meaning and quality rules |
 | --- | --- | --- | --- | --- |
-| session_id | uuid | False | — | Приглашение |
-| location_id | uuid | False | — | Площадка |
-| location_name | character varying(200) | False | — | Название площадки |
-| activity_slug | character varying(80) | False | — | Техническое имя активности |
-| kind | character varying(16) | False | — | Вид записи: Planned/Immediate для игры, New/Correction для заявки |
-| additional_capacity | integer | False | — | Количество дополнительных мест |
-| active_participants | integer | False | — | Активные отклики, не подтверждённые посетители |
-| remaining_places | integer | False | — | Свободные дополнительные места |
-| starts_at | timestamp with time zone | False | — | Начало |
-| ends_at | timestamp with time zone | False | — | Окончание |
-| status | text | False | — | Cancelled → Expired → Full → Open, вычисляется при чтении |
+| session_id | uuid | False | — | Invitation identifier |
+| location_id | uuid | False | — | Venue identifier |
+| location_name | character varying(200) | False | — | Venue name |
+| activity_slug | character varying(80) | False | — | Activity slug |
+| kind | character varying(16) | False | — | Planned or Immediate |
+| additional_capacity | integer | False | — | Number of places for additional players |
+| active_participants | integer | False | — | Number of responses with no withdrawal time |
+| remaining_places | integer | False | — | Available additional places, with a minimum of zero |
+| starts_at | timestamp with time zone | False | — | Start time |
+| ends_at | timestamp with time zone | False | — | End time |
+| status | text | False | — | Status in order of precedence (Cancelled, Expired, Full, Open) |

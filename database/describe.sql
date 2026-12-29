@@ -7,6 +7,8 @@ FROM (
     FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
     WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped) AS columns,
    (SELECT json_agg(json_build_object('name',con.conname,'type',con.contype::text,'definition',pg_get_constraintdef(con.oid),
+       'columns',ARRAY(SELECT ca.attname FROM unnest(con.conkey) WITH ORDINALITY AS key_column(attnum, position)
+           JOIN pg_attribute ca ON ca.attrelid=con.conrelid AND ca.attnum=key_column.attnum ORDER BY key_column.position),
        'target',CASE WHEN con.confrelid<>0 THEN (SELECT relname FROM pg_class WHERE oid=con.confrelid) END,
        'optional',EXISTS(SELECT 1 FROM pg_attribute ca WHERE ca.attrelid=c.oid AND ca.attnum=ANY(con.conkey) AND NOT ca.attnotnull),
        'unique',EXISTS(SELECT 1 FROM pg_index ui WHERE ui.indrelid=c.oid AND ui.indisunique AND ui.indnatts=cardinality(con.conkey) AND con.conkey @> ui.indkey::smallint[] AND ui.indkey::smallint[] @> con.conkey)) ORDER BY con.conname)
